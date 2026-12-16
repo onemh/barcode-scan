@@ -209,13 +209,21 @@ const ANG=[0,90,45,135,0,90,22,68,112,158];
 /* 빠른 인식기(zxing-cpp WebAssembly). 90도 회전은 인식기가 알아서, 비스듬한 각도는 화면을 돌려서 시도 */
 let zwP=null,zwOK=false;function loadZW(){return zwP||(zwP=new Promise(ok=>{const s=document.createElement('script');s.src='vendor/zxing-wasm-reader.js';
   s.onload=async()=>{try{await ZXingWASM.prepareZXingModule({overrides:{locateFile:f=>'vendor/'+f},fireImmediately:true});zwOK=true;ok(true)}catch(e){ok(false)}};s.onerror=()=>ok(false);document.head.appendChild(s)}))}
-const ZOPT={formats:['EAN13','EAN8','UPCA','UPCE','Code128'],tryHarder:true,tryRotate:true,tryInvert:false,maxNumberOfSymbols:1};
+const ZOPT={formats:['EAN13','EAN8','UPCA','UPCE','Code128'],tryHarder:true,tryRotate:true,tryInvert:false,maxNumberOfSymbols:4};
 function frameData(src,sw,sh,rect,max,deg){const [rx,ry,rw,rh]=rect,s=Math.min(1,max/Math.max(rw,rh)),w=rw*s,h=rh*s,a=deg*Math.PI/180;
   const W=Math.round(Math.abs(w*Math.cos(a))+Math.abs(h*Math.sin(a))),H=Math.round(Math.abs(w*Math.sin(a))+Math.abs(h*Math.cos(a)));
   cv.width=W;cv.height=H;cx.fillStyle='#fff';cx.fillRect(0,0,W,H);cx.save();cx.translate(W/2,H/2);cx.rotate(a);cx.drawImage(src,rx,ry,rw,rh,-w/2,-h/2,w,h);cx.restore();return cx.getImageData(0,0,W,H)}
-async function wDecode(id){try{const r=await ZXingWASM.readBarcodes(id,ZOPT);for(const x of r){const c=clean(x.text);if(x.isValid!==false&&codeOK(c))return c}}catch(e){}return null}
+/* 화면의 네모(guide)가 실제 카메라 영상에서 차지하는 영역. 영상은 object-fit:cover로 잘려 보이므로 그 비율을 되돌려 계산 */
+function guideRect(v){const st=$('#stage').getBoundingClientRect(),g=$('#guide').getBoundingClientRect(),vw=v.videoWidth,vh=v.videoHeight;
+  if(!st.width||!g.width)return[vw*.08,vh*.18,vw*.84,vh*.64];
+  const k=Math.max(st.width/vw,st.height/vh),ox=(st.width-vw*k)/2,oy=(st.height-vh*k)/2;
+  let x=(g.left-st.left-ox)/k,y=(g.top-st.top-oy)/k,w=g.width/k,h=g.height/k;const x2=Math.min(vw,x+w),y2=Math.min(vh,y+h);x=Math.max(0,x);y=Math.max(0,y);return[x,y,x2-x,y2-y]}
+const ctr=pts=>{let x=0,y=0;pts.forEach(p=>{x+=p.x;y+=p.y});return{x:x/pts.length,y:y/pts.length}};
+/* 네모 안 여러 개면 네모 가운데에 가장 가까운 것 */
+function pickBD(r,rect){const[rx,ry,rw,rh]=rect,cx0=rx+rw/2,cy0=ry+rh/2;let best=null,bd2=1e18;for(const x of r){const c=clean(x.rawValue);if(!codeOK(c))continue;const b=x.boundingBox,mx=b.x+b.width/2,my=b.y+b.height/2;if(mx<rx||mx>rx+rw||my<ry||my>ry+rh)continue;const d=(mx-cx0)**2+(my-cy0)**2;if(d<bd2){bd2=d;best=c}}return best}
+async function wDecode(id){try{const r=await ZXingWASM.readBarcodes(id,ZOPT);let best=null,bd2=1e18;for(const x of r){const c=clean(x.text);if(x.isValid===false||!codeOK(c))continue;const p=x.position,m=p?ctr([p.topLeft,p.topRight,p.bottomLeft,p.bottomRight]):{x:id.width/2,y:id.height/2},d=(m.x-id.width/2)**2+(m.y-id.height/2)**2;if(d<bd2){bd2=d;best=c}}return best}catch(e){}return null}
 const DIAG=[45,22,68];
-async function grabNow(v,W,H){const rect=[W*.08,H*.18,W*.84,H*.64];for(const deg of [0,45,22,68]){const t=await wDecode(frameData(v,W,H,rect,deg?1100:1280,deg));if(t)return t}return null}
+async function grabNow(v,W,H){const rect=guideRect(v);for(const deg of [0,45,22,68]){const t=await wDecode(frameData(v,W,H,rect,deg?1100:1280,deg));if(t)return t}return null}
 
 /* 연속 촬영 */
 let seenT=0,stream=null,track=null,run=false,busy=false,angI=0,cand=null,candN=0,candT=0,coolT=0;const recent=new Map();
@@ -235,9 +243,9 @@ async function tick(){
   const v=$('#vid');
   if(!busy&&v.readyState>=2){busy=true;try{
     const W=v.videoWidth,H=v.videoHeight;const det=await getBD();
-    if(det){const r=await det.detect(v);for(const x of r){const c=clean(x.rawValue);if(codeOK(c)){accept(c);break}}}
-    else if(await loadZW()){const rect=[W*.08,H*.18,W*.84,H*.64];let t=await wDecode(frameData(v,W,H,rect,1280,0));if(!t)t=await wDecode(frameData(v,W,H,rect,1100,DIAG[angI++%DIAG.length]));if(t)accept(t)}
-    else{await loadZX();const rect=[W*.08,H*.18,W*.84,H*.64];const deg=ANG[angI++%ANG.length];const t=zDecode(v,W,H,rect,deg%90?720:900,deg);if(t)accept(clean(t))}
+    if(det){const r=await det.detect(v);const c=pickBD(r,guideRect(v));if(c)accept(c)}
+    else if(await loadZW()){const rect=guideRect(v);let t=await wDecode(frameData(v,W,H,rect,1280,0));if(!t)t=await wDecode(frameData(v,W,H,rect,1100,DIAG[angI++%DIAG.length]));if(t)accept(t)}
+    else{await loadZX();const rect=guideRect(v);const deg=ANG[angI++%ANG.length];const t=zDecode(v,W,H,rect,deg%90?720:900,deg);if(t)accept(clean(t))}
   }catch(e){}busy=false}
   setTimeout(tick,bd?60:20)}
 async function start(){
@@ -249,7 +257,7 @@ async function start(){
   const v=$('#vid');v.srcObject=stream;await v.play().catch(()=>{});track=stream.getVideoTracks()[0];
   try{const c=track.getCapabilities?track.getCapabilities():{};if(c.focusMode&&c.focusMode.includes('continuous'))track.applyConstraints({advanced:[{focusMode:'continuous'}]});$('#torch').hidden=!c.torch}catch(e){}
   $('#idle').hidden=true;$('#guide').hidden=false;$('#go').textContent='카메라 끄기';run=true;
-  const det=await getBD();if(!det)loadZX().catch(e=>toast(e.message));
+  const det=await getBD();if(!det)loadZW().then(ok=>{if(!ok)loadZX().catch(e=>toast(e.message))});
   $('#smsg').textContent=recMode==='tap'&&mode==='inv'?'바코드를 네모 안에 맞추고 화면을 누르세요':'바코드를 네모 안에 비추세요';tick()}
 function stop(){run=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;$('#idle').hidden=false;$('#guide').hidden=true;$('#smsg').textContent='';$('#go').textContent=mode==='look'?'카메라 켜고 상품 조회':'카메라 켜고 연속 촬영';$('#torch').hidden=true;torchOn=false}
 $('#go').addEventListener('click',()=>run?stop():start());
@@ -323,7 +331,7 @@ function tapRec(c,force){const last=items[items.length-1];if(!force&&last&&last.
   items.push({c,t:Date.now()});save();render();showLast(c,false);beep('ok');buzz(180);flash();hitFx(c,false);seen=null;showSeen()}
 $('#stage').addEventListener('click',async()=>{if(!run||mode!=='inv'||recMode!=='tap')return;const now=Date.now();if(now-tapT<600)return;tapT=now;
   if(seen&&now-seen.t<1500){tapRec(seen.c);return}
-  const v=$('#vid');let c=null;if(v.readyState>=2){const det=await getBD();if(det){try{const r=await det.detect(v);c=r.map(x=>clean(x.rawValue)).find(codeOK)}catch(e){}}else if(zwOK)c=await grabNow(v,v.videoWidth,v.videoHeight)}
+  const v=$('#vid');let c=null;if(v.readyState>=2){const det=await getBD();if(det){try{c=pickBD(await det.detect(v),guideRect(v))}catch(e){}}else if(zwOK)c=await grabNow(v,v.videoWidth,v.videoHeight)}
   if(c){tapRec(c)}
   else{beep(false);buzz([80,60,80]);$('#smsg').textContent='바코드가 안 보여요. 네모 안에 맞춘 뒤 노란 테두리일 때 누르세요'}});
 setRec(recMode);
