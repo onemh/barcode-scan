@@ -319,7 +319,8 @@ function setRec(r){recMode=r;setMode(mode);try{localStorage.setItem('barcode-rec
 function showSeen(){const on=run&&mode==='inv'&&recMode==='tap'&&seen&&Date.now()-seen.t<1500,tc=$('#tapcode');tc.hidden=!on;$('#stage').classList.toggle('ready',!!on);if(on){tc.querySelector('b').textContent=seen.c;const nm=pname(seen.c);tc.querySelector('i').textContent=nm||'';tc.querySelector('i').hidden=!nm}}
 setInterval(()=>{if(seen&&Date.now()-seen.t>=1500)showSeen()},300);
 $('#recMode').addEventListener('click',e=>{const r=e.target.dataset&&e.target.dataset.r;if(r)setRec(r)});
-function tapRec(c){items.push({c,t:Date.now()});save();render();showLast(c,false);beep('ok');buzz(180);flash();hitFx(c,false);seen=null;showSeen()}
+function tapRec(c,force){const last=items[items.length-1];if(!force&&last&&last.c===c){showLast(c,true);hitFx(c,true);beep('skip');buzz([50,60,50]);seen=null;showSeen();toast('직전과 같은 바코드라 기록하지 않았습니다.','그래도 추가',()=>tapRec(c,true));return}
+  items.push({c,t:Date.now()});save();render();showLast(c,false);beep('ok');buzz(180);flash();hitFx(c,false);seen=null;showSeen()}
 $('#stage').addEventListener('click',async()=>{if(!run||mode!=='inv'||recMode!=='tap')return;const now=Date.now();if(now-tapT<600)return;tapT=now;
   if(seen&&now-seen.t<1500){tapRec(seen.c);return}
   const v=$('#vid');let c=null;if(v.readyState>=2){const det=await getBD();if(det){try{const r=await det.detect(v);c=r.map(x=>clean(x.rawValue)).find(codeOK)}catch(e){}}else if(zwOK)c=await grabNow(v,v.videoWidth,v.videoHeight)}
