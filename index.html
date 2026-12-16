@@ -43,6 +43,17 @@ ol{list-style:none;margin:0;padding:0}
 li{display:grid;grid-template-columns:3em minmax(0,1fr) auto 44px;gap:8px;align-items:center;border-bottom:1px solid var(--line);min-height:48px}
 li .n{color:var(--sub);font-variant-numeric:tabular-nums}
 li .c{font-family:"Hanken Grotesk",monospace;font-size:18px;letter-spacing:.5px;overflow-wrap:anywhere}
+li .c small{display:block;font-family:inherit;font-size:14px;letter-spacing:0;color:var(--ink);font-weight:600;line-height:1.3;padding-bottom:4px}li .c small.no{color:var(--sub);font-weight:400}
+#hitfx .pn{font-size:22px;font-weight:800;margin-top:6px;overflow-wrap:anywhere}#hitfx .pn.no{font-size:16px;font-weight:600;color:#b45309}
+#last .pn{display:block;font-size:17px;font-weight:700;color:var(--ink);white-space:normal}#last .pn.no{font-weight:400;color:var(--sub)}
+.tabs{display:flex;gap:6px;margin-top:12px;background:var(--line);padding:4px;border-radius:14px}.tabs button{flex:1;min-height:48px;border:0;border-radius:11px;background:none;color:var(--ink);font:inherit;font-weight:700;font-size:17px;cursor:pointer}.tabs button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+body[data-mode=look] .inv,body[data-mode=inv] .look{display:none!important}
+#lookRes{margin-top:12px;padding:14px 16px;border-radius:14px;border:3px solid #22c55e;background:var(--ok)}#lookRes.no{border-color:var(--line);background:var(--card)}
+#lookRes .nm{font-size:22px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}#lookRes .sp{color:var(--sub);font-size:15px}
+#lookRes .pr{font-size:34px;font-weight:900;margin-top:4px}#lookRes .cd{font-family:"Hanken Grotesk",monospace;font-size:16px;color:var(--sub);overflow-wrap:anywhere}#lookRes .sc{margin-top:6px;font-size:15px;font-weight:600}
+#lookRes.pop{animation:pop .25s ease-out}
+#qList li{grid-template-columns:minmax(0,1fr) auto;cursor:pointer;padding:6px 0}#qList li .q1{font-weight:600;overflow-wrap:anywhere}#qList li .q2{color:var(--sub);font-size:13px;font-family:"Hanken Grotesk",monospace}#qList li .q3{font-weight:700;white-space:nowrap}
+#prodBox{margin-top:20px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}#prodBox h3{margin:0;font-size:16px}
 li .t{color:var(--sub);font-size:13px}
 .del{width:44px;height:44px;border:0;background:none;color:var(--sub);font-size:22px;border-radius:8px;cursor:pointer}
 .empty{color:var(--sub);text-align:center;padding:24px 8px}
@@ -71,6 +82,7 @@ li .t{color:var(--sub);font-size:13px}
 <body>
 <div class="top"><div class="wrap"><h1>바코드 연속 촬영</h1><p id="meta">찍은 순서대로 번호만 기록합니다</p></div></div>
 <main class="wrap">
+<div class="tabs" role="tablist"><button data-m="inv" role="tab">재고조사</button><button data-m="look" role="tab">상품조회</button></div>
 <div id="stage">
 <video id="vid" playsinline muted></video>
 <div class="guide" id="guide" hidden></div>
@@ -88,6 +100,10 @@ li .t{color:var(--sub);font-size:13px}
 </div>
 <div class="row"><label class="btn">사진 여러 장 불러오기<input type="file" id="gal" accept="image/*" multiple></label></div>
 </div>
+<div class="look"><div id="lookRes" class="no"><div class="nm">바코드를 비추거나 아래에서 검색하세요</div><div class="sp">상품명·규격·매가를 보여주고, 목록에는 기록하지 않습니다.</div></div>
+<form class="row" id="qForm" autocomplete="off" style="flex-wrap:nowrap"><input type="search" id="qIn" placeholder="상품명 또는 바코드 검색" aria-label="상품 검색" style="min-height:48px;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:100%"></form>
+<p class="note" id="qCnt" style="margin:6px 0 0"></p><ol id="qList"></ol></div>
+<div class="inv">
 <div id="last" hidden></div>
 <form class="row" id="manual" autocomplete="off"><input type="text" id="mIn" inputmode="numeric" placeholder="바코드 숫자 직접 입력" aria-label="바코드 숫자"><button class="btn dark" style="flex:0 0 auto">추가</button></form>
 
@@ -100,9 +116,13 @@ li .t{color:var(--sub);font-size:13px}
 <button class="btn" id="copy">번호 복사</button>
 </div>
 <div class="row"><button class="btn" id="undo">마지막 취소</button><button class="btn" id="clear">새 목록 시작</button></div>
+</div>
+<div id="prodBox"><h3>상품명 보기</h3><p class="note" id="prodStat" style="margin:4px 0 0"></p>
+<div class="row"><label class="btn">상품목록 파일 불러오기<input type="file" id="prodIn" accept=".csv,text/csv,text/plain"></label><button class="btn" id="prodDel" hidden>상품목록 지우기</button></div>
+<p class="note" style="margin:8px 0 0">PC의 상품목록 CSV 파일(코드·상품명·규격·매가)을 카톡 나에게 보내기 등으로 휴대폰에 옮긴 뒤 한 번만 불러오면 됩니다. 이 휴대폰에만 저장되고 어디로도 전송되지 않습니다. 상품이 바뀌면 새 파일로 다시 불러오세요.</p></div>
 <p class="note">직전과 같은 바코드가 연달아 비치면 한 번만 기록하고, 사이에 다른 상품을 찍었다면 같은 상품도 다시 기록합니다. 목록은 이 휴대폰 브라우저에만 저장되고 어디로도 전송되지 않습니다. 저장한 파일이나 복사한 번호를 PC 재고조사 페이지에 넣으면 상품명이 채워집니다.</p>
 </main>
-<div id="hitfx" aria-hidden="true"><div class="card"><div class="k"></div><svg class="warn" viewBox="0 0 100 88" aria-hidden="true"><path d="M50 4 L96 84 H4 Z" fill="#dc2626" stroke="#dc2626" stroke-width="6" stroke-linejoin="round"/><rect x="44" y="28" width="12" height="32" rx="5" fill="#fff"/><circle cx="50" cy="71" r="6.5" fill="#fff"/></svg><div class="n"></div><div class="c"></div></div></div>
+<div id="hitfx" aria-hidden="true"><div class="card"><div class="k"></div><svg class="warn" viewBox="0 0 100 88" aria-hidden="true"><path d="M50 4 L96 84 H4 Z" fill="#dc2626" stroke="#dc2626" stroke-width="6" stroke-linejoin="round"/><rect x="44" y="28" width="12" height="32" rx="5" fill="#fff"/><circle cx="50" cy="71" r="6.5" fill="#fff"/></svg><div class="n"></div><div class="c"></div><div class="pn"></div></div></div>
 <div id="toast" role="status"><span></span><button class="btn" hidden></button></div>
 <div id="modal"><div class="box"><p></p><div class="row" id="mbtn"></div></div></div>
 <script>
@@ -136,6 +156,16 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 function eanOK(c){if(!/^\d+$/.test(c)||![8,12,13].includes(c.length))return false;const d=[...c].map(Number),last=d.pop();let s=0;d.reverse().forEach((x,i)=>s+=x*(i%2?1:3));return(10-s%10)%10===last}
 /* EAN·UPC는 검사숫자 확인, 저울 라벨 등 Code128 긴 숫자(14~24자리)는 그대로 받음 */
 function codeOK(c){return eanOK(c)||c.length===8||(c.length>=14&&c.length<=24)}
+/* 상품목록 */
+let prod=null,prodInfo=null;
+function normCode(c){c=clean(c);if(c.length>=18&&c.length<=22&&c[0]==='2')c=c.slice(0,8);return c.replace(/^0+/,'')}
+function pname(c){if(!prod)return null;const r=prod.get(normCode(c));return r?(r.s?r.n+' '+r.s:r.n):''}
+function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}if(f||row.length){row.push(f);rows.push(row)}return rows}
+function buildProd(text){const m=new Map();for(const r of parseCSV(text.replace(/^﻿/,''))){const k=normCode(r[0]||'');if(!k||!/^\d/.test(r[0].trim()))continue;const nm=(r[1]||'').trim(),sp=(r[2]||'').trim();if(nm)m.set(k,{c:r[0].trim(),n:nm,s:sp,p:Number(String(r[3]||'').replace(/[^\d.-]/g,''))||0})}return m}
+function idb(){return new Promise((ok,no)=>{const r=indexedDB.open('barcode-mobile',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function kv(k,v,del){const d=await idb();return new Promise((ok,no)=>{const tx=d.transaction('kv',v===undefined&&!del?'readonly':'readwrite'),st=tx.objectStore('kv');const r=del?st.delete(k):v===undefined?st.get(k):st.put(v,k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function prodUI(){const s=$('#prodStat');if(prod){const d=new Date(prodInfo.t);s.textContent='불러온 상품목록: '+prod.size.toLocaleString()+'개 ('+(d.getMonth()+1)+'월 '+d.getDate()+'일 '+(prodInfo.name||'')+')';$('#prodDel').hidden=false}else{s.textContent='상품목록을 불러오면 찍을 때 상품명이 함께 보입니다.';$('#prodDel').hidden=true}}
+async function loadProd(){try{const v=await kv('prod');if(v&&v.text){prod=buildProd(v.text);prodInfo=v}}catch(e){}prodUI();render()}
 function clean(v){return String(v||'').replace(/\D/g,'')}
 
 /* 기록 */
@@ -143,15 +173,15 @@ function record(code,how){
   const last=items[items.length-1];
   if(last&&last.c===code){showLast(code,true);skipFx(code);return false}
   items.push({c:code,t:Date.now()});save();render();showLast(code,false);beep('ok');buzz(180);flash();hitFx(code,false);return true}
-let fxT;function hitFx(code,skip){const h=$('#hitfx');h.className=skip?'skip':'';h.querySelector('.k').textContent=skip?'중복 · 기록 안 함':'찍혔습니다';h.querySelector('.n').textContent=skip?'방금 찍은 것과 같음':items.length+'번';h.querySelector('.c').textContent=code;void h.offsetWidth;h.classList.add('show');clearTimeout(fxT);fxT=setTimeout(()=>h.classList.remove('show'),950)}
+let fxT;function hitFx(code,skip){const h=$('#hitfx');h.className=skip?'skip':'';h.querySelector('.k').textContent=skip?'중복 · 기록 안 함':'찍혔습니다';h.querySelector('.n').textContent=skip?'방금 찍은 것과 같음':items.length+'번';h.querySelector('.c').textContent=code;const pe=h.querySelector('.pn'),nm=pname(code);pe.hidden=nm===null;pe.className='pn'+(nm?'':' no');pe.textContent=nm||'상품목록에 없음';void h.offsetWidth;h.classList.add('show');clearTimeout(fxT);fxT=setTimeout(()=>h.classList.remove('show'),950)}
 const skipAt=new Map();function skipFx(code){const now=Date.now();if(now-(skipAt.get(code)||0)<2500)return;skipAt.set(code,now);hitFx(code,true);beep('skip');buzz([50,60,50])}
-function showLast(code,skip){const l=$('#last');l.hidden=false;l.className=(skip?'skip':'')+' pop';setTimeout(()=>l.classList.remove('pop'),300);l.innerHTML='<b>'+esc(code)+'</b><span>'+(skip?'직전과 같아 건너뜀':items.length+'번째')+'</span>'}
+function showLast(code,skip){const l=$('#last');l.hidden=false;l.className=(skip?'skip':'')+' pop';setTimeout(()=>l.classList.remove('pop'),300);const nm=pname(code);l.innerHTML='<div><b>'+esc(code)+'</b>'+(nm===null?'':'<span class="pn'+(nm?'':' no')+'">'+esc(nm||'상품목록에 없음')+'</span>')+'</div><span>'+(skip?'직전과 같아 건너뜀':items.length+'번째')+'</span>'}
 function flash(){const s=$('#stage');s.classList.add('hit');setTimeout(()=>s.classList.remove('hit'),350)}
 function render(){
   $('#cnt').textContent=items.length?items.length+'개':'';
   $('#meta').textContent=items.length?'지금까지 '+items.length+'개 기록':'찍은 순서대로 번호만 기록합니다';
   const n=items.length,show=items.slice(-300).reverse();
-  $('#list').innerHTML=n?show.map((it,i)=>{const idx=n-i;return`<li><span class="n">${idx}</span><span class="c">${esc(it.c)}</span><span class="t">${hm(it.t)}</span><button class="del" data-i="${idx-1}" aria-label="${idx}번 삭제">×</button></li>`}).join('')+(n>300?'<li><span></span><span class="note">앞의 '+(n-300)+'개는 파일에 함께 저장됩니다</span></li>':''):'<li class="empty" style="display:block">아직 찍은 바코드가 없습니다.</li>'}
+  $('#list').innerHTML=n?show.map((it,i)=>{const idx=n-i;return`<li><span class="n">${idx}</span><span class="c">${(()=>{const nm=pname(it.c);return nm===null?'':`<small class="${nm?'':'no'}">${esc(nm||'상품목록에 없음')}</small>`})()}${esc(it.c)}</span><span class="t">${hm(it.t)}</span><button class="del" data-i="${idx-1}" aria-label="${idx}번 삭제">×</button></li>`}).join('')+(n>300?'<li><span></span><span class="note">앞의 '+(n-300)+'개는 파일에 함께 저장됩니다</span></li>':''):'<li class="empty" style="display:block">아직 찍은 바코드가 없습니다.</li>'}
 $('#list').addEventListener('click',e=>{const i=e.target.dataset.i;if(i==null)return;const k=+i,it=items[k];items.splice(k,1);save();render();toast((k+1)+'번 '+it.c+' 삭제','되살리기',()=>{items.splice(k,0,it);save();render()})});
 $('#undo').addEventListener('click',()=>{const it=items.pop();if(!it)return;save();render();$('#last').hidden=true;toast(it.c+' 취소','되살리기',()=>{items.push(it);save();render()})});
 $('#clear').addEventListener('click',async()=>{if(!items.length)return;const v=await ask('지금 목록('+items.length+'개)을 지우고 새로 시작할까요?\n먼저 보내거나 저장했는지 확인하세요.',[['취소',0],['지우고 새로 시작',1,'pri']]);if(v){items=[];save();render();$('#last').hidden=true}});
@@ -178,6 +208,7 @@ function accept(code){
   if(!codeOK(code))return;
   if(code!==cand||now-candT>1500){cand=code;candN=1;candT=now;return}
   candN++;candT=now;if(candN<2)return;
+  if(mode==='look'){if(recent.has(code)&&now-recent.get(code)<2500)return;recent.set(code,now);coolT=now+700;cand=null;lookup(code);return}
   const last=items[items.length-1];
   if(last&&last.c===code){const gap=now-seenT;seenT=now;if(now-last.t>2500&&gap>1200){showLast(code,true);skipFx(code)}return}
   if(recent.has(code)&&now-recent.get(code)<2500)return;
@@ -201,7 +232,7 @@ async function start(){
   $('#idle').hidden=true;$('#guide').hidden=false;$('#go').textContent='카메라 끄기';run=true;
   const det=await getBD();if(!det)loadZX().catch(e=>toast(e.message));
   $('#smsg').textContent='바코드를 네모 안에 비추세요';tick()}
-function stop(){run=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;$('#idle').hidden=false;$('#guide').hidden=true;$('#smsg').textContent='';$('#go').textContent='카메라 켜고 연속 촬영';$('#torch').hidden=true;torchOn=false}
+function stop(){run=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;$('#idle').hidden=false;$('#guide').hidden=true;$('#smsg').textContent='';$('#go').textContent=mode==='look'?'카메라 켜고 상품 조회':'카메라 켜고 연속 촬영';$('#torch').hidden=true;torchOn=false}
 $('#go').addEventListener('click',()=>run?stop():start());
 let torchOn=false;$('#torch').addEventListener('click',async()=>{if(!track)return;torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){toast('손전등을 켤 수 없습니다.')}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&run)stop()});
@@ -217,7 +248,7 @@ async function decodePhoto(f){const img=await loadImg(f);const det=await getBD()
 let q=Promise.resolve(),pend=0;
 function takeFiles(fs){[...fs].sort((a,b)=>a.lastModified-b.lastModified).forEach(f=>{pend++;$('#photoWhy').textContent='사진 '+pend+'장 읽는 중…';
   q=q.then(async()=>{let c=null;try{c=await decodePhoto(f)}catch(e){}pend--;$('#photoWhy').textContent=pend?'사진 '+pend+'장 읽는 중…':'';
-    if(c){if(!record(c,'photo'))toast('직전과 같은 바코드라 건너뛰었습니다.','그래도 추가',()=>{items.push({c,t:Date.now()});save();render()})}else{beep(false);buzz([100,60,100]);toast('바코드를 읽지 못했습니다. 다시 찍거나 숫자로 입력하세요.')}})})}
+    if(c&&mode==='look'){lookup(c)}else if(c){if(!record(c,'photo'))toast('직전과 같은 바코드라 건너뛰었습니다.','그래도 추가',()=>{items.push({c,t:Date.now()});save();render()})}else{beep(false);buzz([100,60,100]);toast('바코드를 읽지 못했습니다. 다시 찍거나 숫자로 입력하세요.')}})})}
 $('#cam').addEventListener('change',e=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(x){}takeFiles(e.target.files);e.target.value=''});
 $('#gal').addEventListener('change',e=>{takeFiles(e.target.files);e.target.value=''});
 
@@ -236,7 +267,38 @@ const canShare=(()=>{try{return !window.claude&&navigator.canShare&&navigator.ca
 $('#share').hidden=!canShare;
 $('#share').addEventListener('click',async()=>{if(!items.length){toast('목록이 비어 있습니다.');return}const f=new File([csv()],'바코드목록_'+stampName()+'.csv',{type:'text/csv'});try{await navigator.share({files:[f],title:'바코드 목록'})}catch(e){if(e&&e.name!=='AbortError')toast('보내기를 할 수 없습니다. 파일 저장을 쓰세요.')}});
 
-render();
+/* 상품조회 */
+let mode=localStorage.getItem('barcode-mode')==='look'?'look':'inv';
+const won=n=>n.toLocaleString()+'원';
+function setMode(m){mode=m;document.body.dataset.mode=m;try{localStorage.setItem('barcode-mode',m)}catch(e){}document.querySelectorAll('.tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.m===m);b.setAttribute('aria-selected',b.dataset.m===m)});
+  $('#go').textContent=run?'카메라 끄기':(m==='look'?'카메라 켜고 상품 조회':'카메라 켜고 연속 촬영');
+  $('#idle').querySelector('b').textContent=m==='look'?'카메라를 켜고 바코드를 비추면 상품 정보가 나옵니다':'카메라를 켜면 바코드를 비추기만 해도 기록됩니다'}
+document.querySelector('.tabs').addEventListener('click',e=>{const m=e.target.dataset&&e.target.dataset.m;if(m)setMode(m)});
+function showProd(code,r){const b=$('#lookRes');b.className=r?'':'no';
+  let sc='';const c=clean(code);if(c.length===20&&c[0]==='2'){const w=+c.slice(9,14),a=+c.slice(14);sc='<div class="sc">이 라벨: 중량 '+w.toLocaleString()+'g · 금액 '+won(a)+'</div>'}
+  b.innerHTML=r?'<div class="nm">'+esc(r.n)+'</div>'+(r.s?'<div class="sp">'+esc(r.s)+'</div>':'')+'<div class="pr">'+(r.p?won(r.p):'매가 없음')+'</div>'+sc+'<div class="cd">'+esc(code)+'</div>'
+    :'<div class="nm">'+(prod?'상품목록에 없는 바코드':'상품목록을 먼저 불러오세요')+'</div>'+sc+'<div class="cd">'+esc(code)+'</div>';
+  void b.offsetWidth;b.classList.add('pop');setTimeout(()=>b.classList.remove('pop'),300)}
+function lookup(code){const r=prod?prod.get(normCode(code)):null;showProd(code,r);if(r){beep('ok');buzz(120);flash()}else{beep(false);buzz([80,60,80])}}
+let qT;function search(){const q=$('#qIn').value.trim(),L=$('#qList'),C=$('#qCnt');L.innerHTML='';C.textContent='';if(!q)return;
+  if(!prod){C.textContent='상품목록을 먼저 불러오세요.';return}
+  const d=clean(q),isNum=/^[\d\s]+$/.test(q),words=q.toLowerCase().split(/\s+/).filter(Boolean),out=[];
+  if(isNum&&d.length>=4){const k=normCode(d);for(const[key,r]of prod){if(key.includes(k)){out.push(r);if(out.length>=50)break}}}
+  else{for(const r of prod.values()){const t=(r.n+' '+r.s).toLowerCase();if(words.every(w=>t.includes(w))){out.push(r);if(out.length>=50)break}}}
+  C.textContent=out.length?(out.length>=50?'처음 50개만 보입니다. 더 자세히 입력하세요.':out.length+'개 찾음'):'찾는 상품이 없습니다.';
+  L.innerHTML=out.map((r,i)=>'<li data-i="'+i+'"><div><div class="q1">'+esc(r.n)+(r.s?' <span class="q2">'+esc(r.s)+'</span>':'')+'</div><div class="q2">'+esc(r.c)+'</div></div><span class="q3">'+(r.p?won(r.p):'-')+'</span></li>').join('');
+  L._r=out}
+$('#qIn').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(search,250)});
+$('#qForm').addEventListener('submit',e=>{e.preventDefault();clearTimeout(qT);search();$('#qIn').blur()});
+$('#qList').addEventListener('click',e=>{const li=e.target.closest('li');if(!li||!$('#qList')._r)return;const r=$('#qList')._r[+li.dataset.i];showProd(r.c,r);$('#lookRes').scrollIntoView({block:'center',behavior:'smooth'})});
+setMode(mode);
+render();loadProd();
+$('#prodIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#prodStat').textContent='읽는 중…';
+  try{let buf=await f.arrayBuffer(),text=new TextDecoder('utf-8').decode(buf);if(text.includes('\uFFFD'))text=new TextDecoder('euc-kr').decode(buf);
+    const m=buildProd(text);if(!m.size){prodUI();toast('상품 코드를 찾지 못했습니다. A열 코드, B열 상품명인 CSV인지 확인하세요.');return}
+    const info={text,name:f.name,t:Date.now()};try{await kv('prod',info)}catch(x){toast('휴대폰에 저장하지 못했습니다. 이번 화면에서만 쓰입니다.')}
+    prod=m;prodInfo=info;prodUI();render();toast('상품목록 '+m.size.toLocaleString()+'개를 불러왔습니다.')}catch(x){prodUI();toast('파일을 읽지 못했습니다.')}});
+$('#prodDel').addEventListener('click',async()=>{if(await ask('이 휴대폰에 저장된 상품목록을 지울까요?',[['취소',0],['지우기',1,'pri']])){try{await kv('prod',undefined,true)}catch(e){}prod=null;prodInfo=null;prodUI();render()}});
 if(!window.isSecureContext||!navigator.mediaDevices)photoMode('이 화면에서는 카메라 연속 촬영을 쓸 수 없어 사진 모드로 동작합니다.');
 else if(window.self!==window.top&&window.claude){/* claude.ai 안: 카메라가 막혀 있음 */photoMode('claude.ai 화면에서는 카메라 연속 촬영이 막혀 있어 사진 모드로 동작합니다. 연속 촬영은 따로 올린 주소에서 열어 주세요.')}
 window.__ready=true;
