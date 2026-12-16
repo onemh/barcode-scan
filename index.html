@@ -191,7 +191,11 @@ function render(){
 $('#list').addEventListener('click',e=>{const i=e.target.dataset.i;if(i==null)return;const k=+i,it=items[k];items.splice(k,1);save();render();toast((k+1)+'번 '+it.c+' 삭제','되살리기',()=>{items.splice(k,0,it);save();render()})});
 $('#undo').addEventListener('click',()=>{const it=items.pop();if(!it)return;save();render();$('#last').hidden=true;toast(it.c+' 취소','되살리기',()=>{items.push(it);save();render()})});
 $('#clear').addEventListener('click',async()=>{if(!items.length)return;const v=await ask('지금 목록('+items.length+'개)을 지우고 새로 시작할까요?\n먼저 보내거나 저장했는지 확인하세요.',[['취소',0],['지우고 새로 시작',1,'pri']]);if(v){items=[];save();render();$('#last').hidden=true}});
-$('#manual').addEventListener('submit',e=>{e.preventDefault();const c=clean($('#mIn').value);if(c.length<6){toast('숫자를 6자리 이상 입력하세요.');return}record(c,'manual');$('#mIn').value=''});
+/* 직접 입력: 직전과 같으면 "그래도 추가"를 보여주고, 12·13자리 끝자리 검사 숫자가 틀리면 경고. 8자리 매장 자체 코드는 검사 숫자가 없어 경고하지 않음 */
+$('#manual').addEventListener('submit',e=>{e.preventDefault();const c=clean($('#mIn').value);if(c.length<6){toast('숫자를 6자리 이상 입력하세요.');return}
+  const done=()=>{$('#mIn').value=''};
+  if((c.length===12||c.length===13)&&!eanOK(c)){beep(false);buzz([80,60,80]);toast(c+' : 끝자리 검사 숫자가 맞지 않습니다. 잘못 쳤는지 확인하세요.','그래도 추가',()=>{tapRec(c);done()});return}
+  tapRec(c);done()});
 
 /* 인식: 어떤 각도든 */
 let bd=null;
