@@ -53,6 +53,10 @@ body[data-mode=look] .inv,body[data-mode=inv] .look{display:none!important}
 #lookRes .pr{font-size:34px;font-weight:900;margin-top:4px}#lookRes .cd{font-family:"Hanken Grotesk",monospace;font-size:16px;color:var(--sub);overflow-wrap:anywhere}#lookRes .sc{margin-top:6px;font-size:15px;font-weight:600}
 #lookRes.pop{animation:pop .25s ease-out}
 #qList li{grid-template-columns:minmax(0,1fr) auto;cursor:pointer;padding:6px 0}#qList li .q1{font-weight:600;overflow-wrap:anywhere}#qList li .q2{color:var(--sub);font-size:13px;font-family:"Hanken Grotesk",monospace}#qList li .q3{font-weight:700;white-space:nowrap}
+#stage.ready .guide{border-color:#facc15;border-width:5px}
+#stage .tapcode{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fff;border-radius:14px;padding:6px 14px;text-align:center;pointer-events:none;max-width:92%;width:max-content}
+#stage .tapcode i{display:block;font-style:normal;font-size:15px;font-weight:700}#stage .tapcode b{display:block;font-size:18px;letter-spacing:1px;font-family:"Hanken Grotesk",monospace;overflow-wrap:anywhere}#stage .tapcode span{font-size:15px;color:#fde68a;font-weight:700}
+.seg{display:flex;gap:4px;margin-top:8px;background:var(--line);padding:3px;border-radius:12px}.seg button{flex:1;min-height:44px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 #prodBox{margin-top:20px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}#prodBox h3{margin:0;font-size:16px}
 li .t{color:var(--sub);font-size:13px}
 .del{width:44px;height:44px;border:0;background:none;color:var(--sub);font-size:22px;border-radius:8px;cursor:pointer}
@@ -86,6 +90,7 @@ li .t{color:var(--sub);font-size:13px}
 <div id="stage">
 <video id="vid" playsinline muted></video>
 <div class="guide" id="guide" hidden></div>
+<div class="tapcode" id="tapcode" hidden><i></i><b></b><span>화면을 누르면 기록</span></div>
 <div class="msg" id="smsg"></div>
 <div class="idle" id="idle"><b style="font-size:18px;color:#fff">카메라를 켜면 바코드를 비추기만 해도 기록됩니다</b><span>가로·세로·비스듬히, 어느 방향이든 인식합니다</span></div>
 </div>
@@ -93,6 +98,7 @@ li .t{color:var(--sub);font-size:13px}
 <button class="btn pri big" id="go">카메라 켜고 연속 촬영</button>
 <button class="btn" id="torch" hidden>손전등</button>
 </div>
+<div class="seg inv" id="recMode" role="radiogroup" aria-label="기록 방식"><button data-r="tap" role="radio">화면 눌러서 기록</button><button data-r="auto" role="radio">비추면 자동 기록</button></div>
 <div id="photoBox" hidden>
 <p class="note" id="photoWhy" style="margin:10px 0 0"></p>
 <div class="row">
@@ -206,6 +212,7 @@ let seenT=0,stream=null,track=null,run=false,busy=false,angI=0,cand=null,candN=0
 function accept(code){
   const now=Date.now();if(now<coolT)return;
   if(!codeOK(code))return;
+  if(mode==='inv'&&recMode==='tap'){seen={c:code,t:now};showSeen();return}
   if(code!==cand||now-candT>1500){cand=code;candN=1;candT=now;return}
   candN++;candT=now;if(candN<2)return;
   if(mode==='look'){if(recent.has(code)&&now-recent.get(code)<2500)return;recent.set(code,now);coolT=now+700;cand=null;lookup(code);return}
@@ -231,7 +238,7 @@ async function start(){
   try{const c=track.getCapabilities?track.getCapabilities():{};if(c.focusMode&&c.focusMode.includes('continuous'))track.applyConstraints({advanced:[{focusMode:'continuous'}]});$('#torch').hidden=!c.torch}catch(e){}
   $('#idle').hidden=true;$('#guide').hidden=false;$('#go').textContent='카메라 끄기';run=true;
   const det=await getBD();if(!det)loadZX().catch(e=>toast(e.message));
-  $('#smsg').textContent='바코드를 네모 안에 비추세요';tick()}
+  $('#smsg').textContent=recMode==='tap'&&mode==='inv'?'바코드를 네모 안에 맞추고 화면을 누르세요':'바코드를 네모 안에 비추세요';tick()}
 function stop(){run=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;$('#idle').hidden=false;$('#guide').hidden=true;$('#smsg').textContent='';$('#go').textContent=mode==='look'?'카메라 켜고 상품 조회':'카메라 켜고 연속 촬영';$('#torch').hidden=true;torchOn=false}
 $('#go').addEventListener('click',()=>run?stop():start());
 let torchOn=false;$('#torch').addEventListener('click',async()=>{if(!track)return;torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){toast('손전등을 켤 수 없습니다.')}});
@@ -272,7 +279,8 @@ let mode=localStorage.getItem('barcode-mode')==='look'?'look':'inv';
 const won=n=>n.toLocaleString()+'원';
 function setMode(m){mode=m;document.body.dataset.mode=m;try{localStorage.setItem('barcode-mode',m)}catch(e){}document.querySelectorAll('.tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.m===m);b.setAttribute('aria-selected',b.dataset.m===m)});
   $('#go').textContent=run?'카메라 끄기':(m==='look'?'카메라 켜고 상품 조회':'카메라 켜고 연속 촬영');
-  $('#idle').querySelector('b').textContent=m==='look'?'카메라를 켜고 바코드를 비추면 상품 정보가 나옵니다':'카메라를 켜면 바코드를 비추기만 해도 기록됩니다'}
+  $('#idle').querySelector('b').textContent=m==='look'?'카메라를 켜고 바코드를 비추면 상품 정보가 나옵니다':recMode==='tap'?'카메라를 켜고 바코드를 맞춘 뒤 화면을 누르면 기록됩니다':'카메라를 켜면 바코드를 비추기만 해도 기록됩니다';
+  seen=null;showSeen();if(run)$('#smsg').textContent=recMode==='tap'&&m==='inv'?'바코드를 네모 안에 맞추고 화면을 누르세요':'바코드를 네모 안에 비추세요'}
 document.querySelector('.tabs').addEventListener('click',e=>{const m=e.target.dataset&&e.target.dataset.m;if(m)setMode(m)});
 function showProd(code,r){const b=$('#lookRes');b.className=r?'':'no';
   let sc='';const c=clean(code);if(c.length===20&&c[0]==='2'){const w=+c.slice(9,14),a=+c.slice(14);sc='<div class="sc">이 라벨: 중량 '+w.toLocaleString()+'g · 금액 '+won(a)+'</div>'}
@@ -291,6 +299,17 @@ let qT;function search(){const q=$('#qIn').value.trim(),L=$('#qList'),C=$('#qCnt
 $('#qIn').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(search,250)});
 $('#qForm').addEventListener('submit',e=>{e.preventDefault();clearTimeout(qT);search();$('#qIn').blur()});
 $('#qList').addEventListener('click',e=>{const li=e.target.closest('li');if(!li||!$('#qList')._r)return;const r=$('#qList')._r[+li.dataset.i];showProd(r.c,r);$('#lookRes').scrollIntoView({block:'center',behavior:'smooth'})});
+/* 기록 방식: 화면 눌러서 / 자동 */
+let recMode=localStorage.getItem('barcode-rec')==='auto'?'auto':'tap',seen=null,tapT=0;
+function setRec(r){recMode=r;setMode(mode);try{localStorage.setItem('barcode-rec',r)}catch(e){}document.querySelectorAll('#recMode button').forEach(b=>{b.classList.toggle('on',b.dataset.r===r);b.setAttribute('aria-checked',b.dataset.r===r)});seen=null;showSeen();
+  if(run)$('#smsg').textContent=r==='tap'&&mode==='inv'?'바코드를 네모 안에 맞추고 화면을 누르세요':'바코드를 네모 안에 비추세요'}
+function showSeen(){const on=run&&mode==='inv'&&recMode==='tap'&&seen&&Date.now()-seen.t<1200,tc=$('#tapcode');tc.hidden=!on;$('#stage').classList.toggle('ready',!!on);if(on){tc.querySelector('b').textContent=seen.c;const nm=pname(seen.c);tc.querySelector('i').textContent=nm||'';tc.querySelector('i').hidden=!nm}}
+setInterval(()=>{if(seen&&Date.now()-seen.t>=1200)showSeen()},300);
+$('#recMode').addEventListener('click',e=>{const r=e.target.dataset&&e.target.dataset.r;if(r)setRec(r)});
+$('#stage').addEventListener('click',()=>{if(!run||mode!=='inv'||recMode!=='tap')return;const now=Date.now();if(now-tapT<600)return;tapT=now;
+  if(seen&&now-seen.t<1200){const c=seen.c;items.push({c,t:now});save();render();showLast(c,false);beep('ok');buzz(180);flash();hitFx(c,false);seen=null;showSeen()}
+  else{beep(false);buzz([80,60,80]);$('#smsg').textContent='바코드가 안 보여요. 네모 안에 맞춘 뒤 노란 테두리일 때 누르세요'}});
+setRec(recMode);
 setMode(mode);
 render();loadProd();
 $('#prodIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#prodStat').textContent='읽는 중…';
