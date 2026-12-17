@@ -179,7 +179,7 @@ let zxP;function loadZX(){return zxP||(zxP=new Promise((ok,no)=>{const s=documen
 
 /* 저장 */
 const KEY='barcode-mobile-list';
-let items=[];
+let items=[],lastRef=null;   /* lastRef: 위 '방금 찍은 것' 칸이 가리키는 줄 (줄을 지우거나 옮겨도 그 줄을 따라감) */
 /* 빈 줄(구분용, {c:'',b:1})은 직전 중복 검사에서 무시 */
 function lastReal(){for(let i=items.length-1;i>=0;i--)if(!items[i].b)return items[i];return null}
 const lab=it=>it.b?'빈 줄':it.c;const realN=()=>items.filter(x=>!x.b).length;
@@ -221,7 +221,7 @@ function record(code,how){
   items.push({c:code,t:Date.now()});save();render();showLast(code,false);beep('ok');buzz(180);flash();hitFx(code,false);return true}
 let fxT;function hitFx(code,skip,label){const h=$('#hitfx');h.className=skip?'skip':'';h.querySelector('.k').textContent=label?(editAct==='rep'?'바꿨습니다':'끼워 넣었습니다'):skip?'중복 · 기록 안 함':'찍혔습니다';h.querySelector('.n').textContent=label||(skip?'방금 찍은 것과 같음':items.length+'번');h.querySelector('.c').textContent=code;const pe=h.querySelector('.pn'),nm=pname(code);pe.hidden=nm===null;pe.className='pn'+(nm?'':' no');pe.textContent=nm||'상품목록에 없음';void h.offsetWidth;h.classList.add('show');clearTimeout(fxT);fxT=setTimeout(()=>h.classList.remove('show'),950)}
 const skipAt=new Map();function skipFx(code){const now=Date.now();if(now-(skipAt.get(code)||0)<2500)return;skipAt.set(code,now);hitFx(code,true);beep('skip');buzz([50,60,50])}
-function showLast(code,skip){const l=$('#last');l.hidden=false;l.className=(skip?'skip':'')+' pop';setTimeout(()=>l.classList.remove('pop'),300);const nm=pname(code);l.innerHTML='<div><b>'+esc(code)+'</b>'+(nm===null?'':'<span class="pn'+(nm?'':' no')+'">'+esc(nm||'상품목록에 없음')+'</span>')+'</div>'+(skip?'<span>직전과 같아 건너뜀</span>':'<label class="qbox">'+items.length+'번째 수량<input class="q" data-q="'+(items.length-1)+'" inputmode="decimal" placeholder="수량" value="'+(items[items.length-1]&&items[items.length-1].q!=null?items[items.length-1].q:'')+'"></label><div class="kp" data-k="'+(items.length-1)+'" aria-label="수량 숫자판">'+['1','2','3','4','5','6','7','8','9','0','.','⌫'].map(d=>'<button type="button" data-d="'+d+'"'+(d==='⌫'||d==='.'?' class="x"':'')+'>'+d+'</button>').join('')+'</div>')}
+function showLast(code,skip){const l=$('#last');lastRef=skip?null:items[items.length-1];l.hidden=false;l.className=(skip?'skip':'')+' pop';setTimeout(()=>l.classList.remove('pop'),300);const nm=pname(code);l.innerHTML='<div><b>'+esc(code)+'</b>'+(nm===null?'':'<span class="pn'+(nm?'':' no')+'">'+esc(nm||'상품목록에 없음')+'</span>')+'</div>'+(skip?'<span>직전과 같아 건너뜀</span>':'<label class="qbox">'+items.length+'번째 수량<input class="q" data-q="'+(items.length-1)+'" inputmode="decimal" placeholder="수량" value="'+(items[items.length-1]&&items[items.length-1].q!=null?items[items.length-1].q:'')+'"></label><div class="kp" data-k="'+(items.length-1)+'" aria-label="수량 숫자판">'+['1','2','3','4','5','6','7','8','9','0','.','⌫'].map(d=>'<button type="button" data-d="'+d+'"'+(d==='⌫'||d==='.'?' class="x"':'')+'>'+d+'</button>').join('')+'</div>')}
 function flash(){const s=$('#stage');s.classList.add('hit');setTimeout(()=>s.classList.remove('hit'),350)}
 /* 순서 옮기기: 번호 누르고 → 옮길 자리의 번호 누르기 */
 let moveIdx=null;
@@ -230,8 +230,10 @@ function moveTap(k){if(moveIdx==null){setMove(k);return}const f=moveIdx;if(f===k
   const before=items.slice(),it=items.splice(f,1)[0];items.splice(k,0,it);save();setMove(null);buzz(60);
   toast((f+1)+'번 → '+(k+1)+'번 자리로 옮김','되돌리기',()=>{items=before;save();render()})}
 function cntUpd(){const rn=realN(),bn=items.length-rn,qs=items.filter(x=>x.q!=null),qt=qs.reduce((a,x)=>a+x.q,0);$('#cnt').textContent=items.length?rn+'개'+(bn?' · 빈 줄 '+bn:'')+(qs.length?' · 수량 '+qs.length+'줄 합계 '+(Math.round(qt*100)/100).toLocaleString():''):'';}
+function syncLast(){if(!lastRef)return;const L=$('#last'),k=items.indexOf(lastRef);if(k<0||lastRef.b){L.hidden=true;lastRef=null;return}
+  L.querySelectorAll('[data-q]').forEach(x=>x.dataset.q=k);L.querySelectorAll('[data-k]').forEach(x=>x.dataset.k=k);const lb=L.querySelector('.qbox');if(lb&&lb.firstChild&&lb.firstChild.nodeType===3)lb.firstChild.textContent=(k+1)+'번째 수량'}
 function render(){
-  cntUpd();const rn=realN();
+  cntUpd();syncLast();const rn=realN();
   $('#meta').textContent=items.length?'지금까지 '+rn+'개 기록':'찍은 순서대로 번호만 기록합니다';
   const n=items.length,show=items.slice(-300).reverse();
   $('#list').innerHTML=n?show.map((it,i)=>{const idx=n-i;return`<li data-e="${idx-1}" class="${it.e?'ed':''}${moveIdx===idx-1?' mv':''}"><span class="n">${idx}</span><span class="c">${it.b?'<span class="blank">— 빈 줄 —</span>':(()=>{const nm=pname(it.c);return nm===null?'':`<small class="${nm?'':'no'}">${esc(nm||'상품목록에 없음')}</small>`})()+esc(it.c)+'<em class="tm">'+hm(it.t)+'</em>'}</span>${it.b?'<span></span>':`<input class="q${it.q!=null?' has':''}" data-q="${idx-1}" inputmode="decimal" placeholder="수량" aria-label="${idx}번 수량" value="${it.q!=null?it.q:''}">`}<button class="del" data-i="${idx-1}" aria-label="${idx}번 삭제">×</button></li>`}).join('')+(n>300?'<li><span></span><span class="note">앞의 '+(n-300)+'개는 파일에 함께 저장됩니다</span></li>':''):'<li class="empty" style="display:block">아직 찍은 바코드가 없습니다.</li>'}
