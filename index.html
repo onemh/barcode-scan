@@ -32,7 +32,7 @@ main{padding:0 16px 24px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.row>*{flex:1 1 auto}
 .big{min-height:64px;font-size:20px;width:100%}
 #last{margin-top:12px;padding:12px 16px;border-radius:14px;background:var(--ok);display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-#last b{font-size:28px;letter-spacing:1px;font-family:"Hanken Grotesk",monospace;overflow-wrap:anywhere}
+#last b{font-size:24px;letter-spacing:1px;font-family:"Hanken Grotesk",monospace;overflow-wrap:anywhere}
 #last span{color:var(--sub);font-size:14px;white-space:nowrap}
 #last.skip{background:var(--warn)}
 input[type=text]{min-height:48px;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:100%}
@@ -47,6 +47,7 @@ li .n{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:700;border:
 li .c{font-family:"Hanken Grotesk",monospace;font-size:18px;letter-spacing:.5px;overflow-wrap:anywhere}
 li .c .blank{color:var(--sub);font-family:inherit;letter-spacing:0;font-size:15px}input.q{width:100%;min-height:42px;font-size:18px;font-weight:700;text-align:center;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}input.q::placeholder{font-size:13px;font-weight:400;color:var(--sub)}input.q.has{border-color:#16a34a;border-width:2px}
 li .c .tm{display:block;font-style:normal;font-family:inherit;font-size:12px;color:var(--sub);letter-spacing:0}
+#last{flex-wrap:wrap}#last .kp{flex:1 1 100%;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:4px}#last .kp button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:20px;font-weight:700;cursor:pointer}#last .kp button.x{font-size:15px}
 #last .qbox{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub);white-space:nowrap}#last .qbox input{width:4.6em}
 li .c small{display:block;font-family:inherit;font-size:14px;letter-spacing:0;color:var(--ink);font-weight:600;line-height:1.3;padding-bottom:4px}li .c small.no{color:var(--sub);font-weight:400}
 #hitfx .pn{font-size:22px;font-weight:800;margin-top:6px;overflow-wrap:anywhere}#hitfx .pn.no{font-size:16px;font-weight:600;color:#b45309}
@@ -220,7 +221,7 @@ function record(code,how){
   items.push({c:code,t:Date.now()});save();render();showLast(code,false);beep('ok');buzz(180);flash();hitFx(code,false);return true}
 let fxT;function hitFx(code,skip,label){const h=$('#hitfx');h.className=skip?'skip':'';h.querySelector('.k').textContent=label?(editAct==='rep'?'바꿨습니다':'끼워 넣었습니다'):skip?'중복 · 기록 안 함':'찍혔습니다';h.querySelector('.n').textContent=label||(skip?'방금 찍은 것과 같음':items.length+'번');h.querySelector('.c').textContent=code;const pe=h.querySelector('.pn'),nm=pname(code);pe.hidden=nm===null;pe.className='pn'+(nm?'':' no');pe.textContent=nm||'상품목록에 없음';void h.offsetWidth;h.classList.add('show');clearTimeout(fxT);fxT=setTimeout(()=>h.classList.remove('show'),950)}
 const skipAt=new Map();function skipFx(code){const now=Date.now();if(now-(skipAt.get(code)||0)<2500)return;skipAt.set(code,now);hitFx(code,true);beep('skip');buzz([50,60,50])}
-function showLast(code,skip){const l=$('#last');l.hidden=false;l.className=(skip?'skip':'')+' pop';setTimeout(()=>l.classList.remove('pop'),300);const nm=pname(code);l.innerHTML='<div><b>'+esc(code)+'</b>'+(nm===null?'':'<span class="pn'+(nm?'':' no')+'">'+esc(nm||'상품목록에 없음')+'</span>')+'</div>'+(skip?'<span>직전과 같아 건너뜀</span>':'<label class="qbox">'+items.length+'번째 수량<input class="q" data-q="'+(items.length-1)+'" inputmode="decimal" placeholder="수량" value="'+(items[items.length-1]&&items[items.length-1].q!=null?items[items.length-1].q:'')+'"></label>')}
+function showLast(code,skip){const l=$('#last');l.hidden=false;l.className=(skip?'skip':'')+' pop';setTimeout(()=>l.classList.remove('pop'),300);const nm=pname(code);l.innerHTML='<div><b>'+esc(code)+'</b>'+(nm===null?'':'<span class="pn'+(nm?'':' no')+'">'+esc(nm||'상품목록에 없음')+'</span>')+'</div>'+(skip?'<span>직전과 같아 건너뜀</span>':'<label class="qbox">'+items.length+'번째 수량<input class="q" data-q="'+(items.length-1)+'" inputmode="decimal" placeholder="수량" value="'+(items[items.length-1]&&items[items.length-1].q!=null?items[items.length-1].q:'')+'"></label><div class="kp" data-k="'+(items.length-1)+'" aria-label="수량 숫자판">'+['1','2','3','4','5','6','7','8','9','0','.','⌫'].map(d=>'<button type="button" data-d="'+d+'"'+(d==='⌫'||d==='.'?' class="x"':'')+'>'+d+'</button>').join('')+'</div>')}
 function flash(){const s=$('#stage');s.classList.add('hit');setTimeout(()=>s.classList.remove('hit'),350)}
 /* 순서 옮기기: 번호 누르고 → 옮길 자리의 번호 누르기 */
 let moveIdx=null;
@@ -453,7 +454,10 @@ function qChange(e){const t=e.target;if(!t.matches||!t.matches('input.q'))return
   cntUpd()}
 ['input','change'].forEach(ev=>{$('#list').addEventListener(ev,qChange);$('#last').addEventListener(ev,qChange)});
 ['#list','#last'].forEach(sel=>$(sel).addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input.q')){e.preventDefault();e.target.blur()}}));
-$('#last').addEventListener('click',e=>{if(e.target.matches('input.q'))e.stopPropagation()});
+$('#last').addEventListener('click',e=>{if(e.target.matches('input.q')){e.stopPropagation();return}
+  const b=e.target.closest('.kp button');if(!b)return;const k=+b.parentNode.dataset.k,it=items[k];if(!it||it.b)return;const inp=$('#last input.q');let v=inp?inp.value:'';const d=b.dataset.d;
+  v=d==='⌫'?v.slice(0,-1):d==='.'?(v.includes('.')?v:(v||'0')+'.'):(v==='0'?d:v+d);if(v.length>8)return;
+  if(inp){inp.value=v;qChange({target:inp,type:'input'})}buzz(15)});
 setCur(curName);
 setRec(recMode);
 setMode(mode);
