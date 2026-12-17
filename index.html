@@ -13,10 +13,10 @@
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 button,input{font:inherit}
-.top{background:var(--sea);color:#fff;padding:14px 16px 16px}
+.top{background:var(--sea);color:#fff;padding:10px 16px}.top .wrap{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .wrap{max-width:640px;margin:0 auto}
-h1{font-size:26px;line-height:1.05;margin:0}
-.top p{margin:4px 0 0;color:var(--sky);font-size:14px}
+h1{font-size:22px;line-height:1.1;margin:0;white-space:nowrap}
+.top p{margin:0;color:var(--sky);font-size:14px;text-align:right;white-space:nowrap}
 #stage{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:4/3;max-height:58vh;margin:12px auto 0;width:100%}
 #stage video{width:100%;height:100%;object-fit:cover;display:block}
 #stage .guide{position:absolute;inset:18% 8%;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.28);pointer-events:none;transition:border-color .15s}
@@ -47,7 +47,7 @@ li .n{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:700;border:
 li .c{font-family:"Hanken Grotesk",monospace;font-size:18px;letter-spacing:.5px;overflow-wrap:anywhere}
 li .c .blank{color:var(--sub);font-family:inherit;letter-spacing:0;font-size:15px}input.q{width:100%;min-height:42px;font-size:18px;font-weight:700;text-align:center;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}input.q::placeholder{font-size:13px;font-weight:400;color:var(--sub)}input.q.has{border-color:#16a34a;border-width:2px}
 li .c .tm{display:block;font-style:normal;font-family:inherit;font-size:12px;color:var(--sub);letter-spacing:0}
-#last{flex-wrap:wrap}#last .kp{flex:1 1 100%;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:4px}#last .kp button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:20px;font-weight:700;cursor:pointer}#last .kp button.x{font-size:15px}
+#last{flex-wrap:wrap}#last .qres,#qpad .qres{font-weight:700;color:#16a34a}#last .kp,#qpad .kp{flex:1 1 100%;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:4px}#last .kp button,#qpad .kp button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:20px;font-weight:700;cursor:pointer}#last .kp button.x,#qpad .kp button.x{font-size:18px;background:var(--line)}
 #last .qbox{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub);white-space:nowrap}#last .qbox input{width:4.6em}
 li .c small{display:block;font-family:inherit;font-size:14px;letter-spacing:0;color:var(--ink);font-weight:600;line-height:1.3;padding-bottom:4px}li .c small.no{color:var(--sub);font-weight:400}
 #hitfx .pn{font-size:22px;font-weight:800;margin-top:6px;overflow-wrap:anywhere}#hitfx .pn.no{font-size:16px;font-weight:600;color:#b45309}
@@ -74,6 +74,7 @@ body[data-mode=look] .inv,body[data-mode=inv] .look{display:none!important}
 #svName{margin-top:10px;font-weight:700;font-size:17px;overflow-wrap:anywhere}
 #ldList{list-style:none;margin:6px 0 0;padding:0}#ldList li{grid-template-columns:minmax(0,1fr) auto auto;cursor:default}#ldList .nm{font-weight:700;overflow-wrap:anywhere}#ldList .sub{color:var(--sub);font-size:13px}#ldList li.cur .nm::after{content:" · 지금 목록";color:#16a34a;font-size:13px}
 #curName{font-size:14px;color:var(--sub);font-weight:400}
+#liveBtns #go{flex:1 1 auto;width:auto}#liveBtns #torch{flex:0 0 64px;width:64px;height:64px;padding:0}#torch.on{background:#facc15;border-color:#facc15;color:#1f1300}
 #prodBox{margin-top:20px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}#prodBox h3{margin:0;font-size:16px}
 li .t{color:var(--sub);font-size:13px}
 .del{width:44px;height:44px;border:0;background:none;color:var(--sub);font-size:22px;border-radius:8px;cursor:pointer}
@@ -104,6 +105,7 @@ li .t{color:var(--sub);font-size:13px}
 <div class="top"><div class="wrap"><h1>바코드 연속 촬영</h1><p id="meta">찍은 순서대로 번호만 기록합니다</p></div></div>
 <main class="wrap">
 <div class="tabs" role="tablist"><button data-m="inv" role="tab">재고조사</button><button data-m="look" role="tab">상품조회</button></div>
+<div class="seg inv" id="recMode" role="radiogroup" aria-label="기록 방식"><button data-r="tap" role="radio">화면 눌러서 기록</button><button data-r="auto" role="radio">비추면 자동 기록</button></div>
 <div id="editBan" hidden><span></span><button class="btn" id="eStop">취소</button></div>
 <div id="stage">
 <video id="vid" playsinline muted></video>
@@ -112,11 +114,10 @@ li .t{color:var(--sub);font-size:13px}
 <div class="msg" id="smsg"></div>
 <div class="idle" id="idle"><b style="font-size:18px;color:#fff">카메라를 켜면 바코드를 비추기만 해도 기록됩니다</b><span>가로·세로·비스듬히, 어느 방향이든 인식합니다</span></div>
 </div>
-<div class="row" id="liveBtns">
+<div class="row" id="liveBtns" style="flex-wrap:nowrap">
 <button class="btn pri big" id="go">카메라 켜고 연속 촬영</button>
-<button class="btn" id="torch" hidden>손전등</button>
+<button class="btn" id="torch" hidden aria-label="손전등" title="손전등"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2h10v4l-2 3v13H9V9L7 6z"/><path d="M7 6h10"/><circle cx="12" cy="13" r="1.3" fill="currentColor"/></svg></button>
 </div>
-<div class="seg inv" id="recMode" role="radiogroup" aria-label="기록 방식"><button data-r="tap" role="radio">화면 눌러서 기록</button><button data-r="auto" role="radio">비추면 자동 기록</button></div>
 <div id="photoBox" hidden>
 <p class="note" id="photoWhy" style="margin:10px 0 0"></p>
 <div class="row">
@@ -166,6 +167,9 @@ li .t{color:var(--sub);font-size:13px}
 <div class="row"><button class="btn" id="svFile">파일로 내보내기</button><button class="btn" id="svClose">닫기</button></div></div></div>
 <div class="sheet" id="loadBox"><div class="box" role="dialog" aria-labelledby="ldT"><h3 id="ldT">저장한 목록</h3><p class="note" id="ldNote" style="margin:0"></p><ol id="ldList"></ol>
 <div class="row"><button class="btn" id="ldClose">닫기</button></div></div></div>
+<div class="sheet" id="qpad"><div class="box" role="dialog" aria-labelledby="qpT"><h3 id="qpT"></h3><div id="qpCode" class="note" style="margin:0"></div>
+<div style="display:flex;align-items:baseline;gap:10px;margin:8px 0"><input class="q" id="qpIn" readonly placeholder="수량" style="flex:1;font-size:24px;min-height:52px"><span class="qres" id="qpRes"></span></div>
+<div class="kp" id="qpKp"></div><div class="row"><button class="btn" id="qpClear">수량 지우기</button><button class="btn pri" id="qpOk">확인</button></div></div></div>
 <div id="modal"><div class="box"><p></p><div class="row" id="mbtn"></div></div></div>
 <script>
 {
@@ -221,7 +225,7 @@ function record(code,how){
   items.push({c:code,t:Date.now()});save();render();showLast(code,false);beep('ok');buzz(180);flash();hitFx(code,false);return true}
 let fxT;function hitFx(code,skip,label){const h=$('#hitfx');h.className=skip?'skip':'';h.querySelector('.k').textContent=label?(editAct==='rep'?'바꿨습니다':'끼워 넣었습니다'):skip?'중복 · 기록 안 함':'찍혔습니다';h.querySelector('.n').textContent=label||(skip?'방금 찍은 것과 같음':items.length+'번');h.querySelector('.c').textContent=code;const pe=h.querySelector('.pn'),nm=pname(code);pe.hidden=nm===null;pe.className='pn'+(nm?'':' no');pe.textContent=nm||'상품목록에 없음';void h.offsetWidth;h.classList.add('show');clearTimeout(fxT);fxT=setTimeout(()=>h.classList.remove('show'),950)}
 const skipAt=new Map();function skipFx(code){const now=Date.now();if(now-(skipAt.get(code)||0)<2500)return;skipAt.set(code,now);hitFx(code,true);beep('skip');buzz([50,60,50])}
-function showLast(code,skip){const l=$('#last');lastRef=skip?null:items[items.length-1];l.hidden=false;l.className=(skip?'skip':'')+' pop';setTimeout(()=>l.classList.remove('pop'),300);const nm=pname(code);l.innerHTML='<div><b>'+esc(code)+'</b>'+(nm===null?'':'<span class="pn'+(nm?'':' no')+'">'+esc(nm||'상품목록에 없음')+'</span>')+'</div>'+(skip?'<span>직전과 같아 건너뜀</span>':'<label class="qbox">'+items.length+'번째 수량<input class="q" data-q="'+(items.length-1)+'" inputmode="decimal" placeholder="수량" value="'+(items[items.length-1]&&items[items.length-1].q!=null?items[items.length-1].q:'')+'"></label><div class="kp" data-k="'+(items.length-1)+'" aria-label="수량 숫자판">'+['1','2','3','4','5','6','7','8','9','0','.','⌫'].map(d=>'<button type="button" data-d="'+d+'"'+(d==='⌫'||d==='.'?' class="x"':'')+'>'+d+'</button>').join('')+'</div>')}
+function showLast(code,skip){const l=$('#last');lastRef=skip?null:items[items.length-1];l.hidden=false;l.className=(skip?'skip':'')+' pop';setTimeout(()=>l.classList.remove('pop'),300);const nm=pname(code);l.innerHTML='<div><b>'+esc(code)+'</b>'+(nm===null?'':'<span class="pn'+(nm?'':' no')+'">'+esc(nm||'상품목록에 없음')+'</span>')+'</div>'+(skip?'<span>직전과 같아 건너뜀</span>':'<label class="qbox">'+items.length+'번째 수량<input class="q" data-q="'+(items.length-1)+'" readonly placeholder="수량" value="'+(items[items.length-1]&&items[items.length-1].q!=null?items[items.length-1].q:'')+'"><span class="qres"></span></label><div class="kp" data-k="'+(items.length-1)+'" aria-label="수량 숫자판">'+KP.map(d=>'<button type="button" data-d="'+d+'"'+(/\d/.test(d)?'':' class="x"')+'>'+d+'</button>').join('')+'</div>')}
 function flash(){const s=$('#stage');s.classList.add('hit');setTimeout(()=>s.classList.remove('hit'),350)}
 /* 순서 옮기기: 번호 누르고 → 옮길 자리의 번호 누르기 */
 let moveIdx=null;
@@ -236,7 +240,7 @@ function render(){
   cntUpd();syncLast();const rn=realN();
   $('#meta').textContent=items.length?'지금까지 '+rn+'개 기록':'찍은 순서대로 번호만 기록합니다';
   const n=items.length,show=items.slice(-300).reverse();
-  $('#list').innerHTML=n?show.map((it,i)=>{const idx=n-i;return`<li data-e="${idx-1}" class="${it.e?'ed':''}${moveIdx===idx-1?' mv':''}"><span class="n">${idx}</span><span class="c">${it.b?'<span class="blank">— 빈 줄 —</span>':(()=>{const nm=pname(it.c);return nm===null?'':`<small class="${nm?'':'no'}">${esc(nm||'상품목록에 없음')}</small>`})()+esc(it.c)+'<em class="tm">'+hm(it.t)+'</em>'}</span>${it.b?'<span></span>':`<input class="q${it.q!=null?' has':''}" data-q="${idx-1}" inputmode="decimal" placeholder="수량" aria-label="${idx}번 수량" value="${it.q!=null?it.q:''}">`}<button class="del" data-i="${idx-1}" aria-label="${idx}번 삭제">×</button></li>`}).join('')+(n>300?'<li><span></span><span class="note">앞의 '+(n-300)+'개는 파일에 함께 저장됩니다</span></li>':''):'<li class="empty" style="display:block">아직 찍은 바코드가 없습니다.</li>'}
+  $('#list').innerHTML=n?show.map((it,i)=>{const idx=n-i;return`<li data-e="${idx-1}" class="${it.e?'ed':''}${moveIdx===idx-1?' mv':''}"><span class="n">${idx}</span><span class="c">${it.b?'<span class="blank">— 빈 줄 —</span>':(()=>{const nm=pname(it.c);return nm===null?'':`<small class="${nm?'':'no'}">${esc(nm||'상품목록에 없음')}</small>`})()+esc(it.c)+'<em class="tm">'+hm(it.t)+'</em>'}</span>${it.b?'<span></span>':`<input class="q${it.q!=null?' has':''}" data-q="${idx-1}" readonly placeholder="수량" aria-label="${idx}번 수량" value="${it.q!=null?it.q:''}">`}<button class="del" data-i="${idx-1}" aria-label="${idx}번 삭제">×</button></li>`}).join('')+(n>300?'<li><span></span><span class="note">앞의 '+(n-300)+'개는 파일에 함께 저장됩니다</span></li>':''):'<li class="empty" style="display:block">아직 찍은 바코드가 없습니다.</li>'}
 $('#list').addEventListener('click',e=>{if(e.target.matches('input.q'))return;const i=e.target.dataset.i;if(i==null){const li=e.target.closest('li[data-e]');if(!li)return;const k=+li.dataset.e;if(e.target.closest('.n')||moveIdx!=null){moveTap(k);return}openEdit(k);return}const k=+i,it=items[k];items.splice(k,1);save();render();toast((k+1)+'번 '+lab(it)+' 삭제','되살리기',()=>{items.splice(k,0,it);save();render()})});
 $('#undo').addEventListener('click',()=>{const it=items.pop();if(!it)return;save();render();$('#last').hidden=true;toast(lab(it)+' 취소','되살리기',()=>{items.push(it);save();render()})});
 $('#clear').addEventListener('click',async()=>{if(!items.length)return;const v=await ask('지금 목록('+items.length+'개)을 지우고 새로 시작할까요?\n먼저 보내거나 저장했는지 확인하세요.',[['취소',0],['지우고 새로 시작',1,'pri']]);if(v){items=[];save();setCur('');render();$('#last').hidden=true}});
@@ -313,9 +317,9 @@ async function start(){
   $('#idle').hidden=true;$('#guide').hidden=false;$('#go').textContent='카메라 끄기';run=true;
   const det=await getBD();if(!det)loadZW().then(ok=>{if(!ok)loadZX().catch(e=>toast(e.message))});
   $('#smsg').textContent=recMode==='tap'&&mode==='inv'?'바코드를 네모 안에 맞추고 화면을 누르세요':'바코드를 네모 안에 비추세요';tick()}
-function stop(){run=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;$('#idle').hidden=false;$('#guide').hidden=true;$('#smsg').textContent='';$('#go').textContent=mode==='look'?'카메라 켜고 상품 조회':'카메라 켜고 연속 촬영';$('#torch').hidden=true;torchOn=false}
+function stop(){run=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;$('#idle').hidden=false;$('#guide').hidden=true;$('#smsg').textContent='';$('#go').textContent=mode==='look'?'카메라 켜고 상품 조회':'카메라 켜고 연속 촬영';$('#torch').hidden=true;torchOn=false;$('#torch').classList.remove('on')}
 $('#go').addEventListener('click',()=>run?stop():start());
-let torchOn=false;$('#torch').addEventListener('click',async()=>{if(!track)return;torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){toast('손전등을 켤 수 없습니다.')}});
+let torchOn=false;$('#torch').addEventListener('click',async()=>{if(!track)return;torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){torchOn=false;toast('손전등을 켤 수 없습니다.')}$('#torch').classList.toggle('on',torchOn)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&run)stop()});
 
 /* 사진 모드 */
@@ -450,16 +454,37 @@ $('#eForm').addEventListener('submit',async e=>{e.preventDefault();const k=editO
 $('#mvStop').addEventListener('click',()=>setMove(null));
 /* 수량 입력: 비우면 없음(기존처럼), 숫자만 */
 function qChange(e){const t=e.target;if(!t.matches||!t.matches('input.q'))return;const k=+t.dataset.q,it=items[k];if(!it||it.b)return;
-  const v=t.value.replace(/[^\d.]/g,'');if(v!==t.value)t.value=v;const n=v===''?null:Number(v);if(v!==''&&!isFinite(n))return;
-  if(n==null)delete it.q;else it.q=n;t.classList.toggle('has',n!=null);save();
-  document.querySelectorAll('input.q[data-q="'+k+'"]').forEach(x=>{if(x!==t){x.value=v;x.classList.toggle('has',n!=null)}});
+  setQ(k,t.value,e.type==='change')}
+/* 계산기: 12×3+5 같은 식을 계산해 수량으로 (+ − × ÷, 곱하기·나누기 먼저) */
+const KP=['7','8','9','+','−','⌫','4','5','6','×','÷','C','1','2','3','0','.','='];
+function calc(x){const t=String(x).replace(/[×xX*]/g,'*').replace(/÷|\//g,'/').replace(/[−–]/g,'-').replace(/[^\d.+\-*/]/g,'').replace(/[+\-*/]+$/,'');if(!t)return null;
+  const tk=t.match(/\d*\.?\d+|\d+\.|[+\-*/]/g);if(!tk)return null;let sum=0,term=null,sign=1,op=null;
+  for(const v of tk){if('+-'.includes(v)){if(term==null)return null;sum+=sign*term;term=null;sign=v==='-'?-1:1;op=null}else if('*/'.includes(v)){if(term==null)return null;op=v}else{const n=parseFloat(v);if(term==null||op==null)term=n;else{term=op==='*'?term*n:n===0?NaN:term/n;op=null}}}
+  if(term==null)return null;const r=Math.round((sum+sign*term)*1e4)/1e4;return isFinite(r)?r:null}
+const isExpr=v=>/[+\-−×÷*/]/.test(String(v).replace(/^-/,''));
+function setQ(k,v,final){const it=items[k];if(!it||it.b)return;v=String(v).replace(/[^\d.+\-−×÷*/xX]/g,'');const n=v===''?null:calc(v);
+  if(n==null)delete it.q;else it.q=n;save();const shown=final&&n!=null?String(n):v;
+  document.querySelectorAll('input.q[data-q="'+k+'"]').forEach(x=>{x.value=x.id==='qpIn'||x.closest('#last')?shown:(n!=null?String(n):'');x.classList.toggle('has',n!=null)});
+  const r=isExpr(v)&&n!=null&&!final?'= '+n:'';document.querySelectorAll('#last .qres').forEach(x=>{if(x.closest('#last')&&$('#last input.q')&&+$('#last input.q').dataset.q===k)x.textContent=r});if(+$('#qpIn').dataset.q===k)$('#qpRes').textContent=r;
   cntUpd()}
+function padKey(v,d){const ops='+−×÷';if(d==='⌫')return v.slice(0,-1);if(d==='C')return '';if(d==='='){const n=calc(v);return n==null?v:String(n)}
+  if(ops.includes(d)){if(!v)return v;return ops.includes(v.slice(-1))?v.slice(0,-1)+d:v+d}
+  const seg=v.split(/[+−×÷]/).pop();if(d==='.')return seg.includes('.')?v:v+(seg?'':'0')+'.';if(seg==='0')return v.slice(0,-1)+d;return v.length>=24?v:v+d}
 ['input','change'].forEach(ev=>{$('#list').addEventListener(ev,qChange);$('#last').addEventListener(ev,qChange)});
 ['#list','#last'].forEach(sel=>$(sel).addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input.q')){e.preventDefault();e.target.blur()}}));
 $('#last').addEventListener('click',e=>{if(e.target.matches('input.q')){e.stopPropagation();return}
-  const b=e.target.closest('.kp button');if(!b)return;const k=+b.parentNode.dataset.k,it=items[k];if(!it||it.b)return;const inp=$('#last input.q');let v=inp?inp.value:'';const d=b.dataset.d;
-  v=d==='⌫'?v.slice(0,-1):d==='.'?(v.includes('.')?v:(v||'0')+'.'):(v==='0'?d:v+d);if(v.length>8)return;
-  if(inp){inp.value=v;qChange({target:inp,type:'input'})}buzz(15)});
+  const b=e.target.closest('.kp button');if(!b)return;const k=+b.parentNode.dataset.k,it=items[k];if(!it||it.b)return;const inp=$('#last input.q');const d=b.dataset.d;
+  const v=padKey(inp?inp.value:'',d);if(inp){inp.value=v;setQ(k,v,d==='=')}buzz(15)});
+/* 목록 수량 칸: 누르면 계산기 숫자판 (휴대폰 키보드 대신) */
+$('#qpKp').innerHTML=KP.map(d=>'<button type="button" data-d="'+d+'"'+(/\d/.test(d)?'':' class="x"')+'>'+d+'</button>').join('');
+function openPad(k){const it=items[k];if(!it||it.b)return;const i=$('#qpIn');i.dataset.q=k;i.value=it.q!=null?String(it.q):'';i.classList.toggle('has',it.q!=null);$('#qpRes').textContent='';
+  $('#qpT').textContent=(k+1)+'번 수량';const nm=pname(it.c);$('#qpCode').textContent=it.c+(nm?' · '+nm:'');$('#qpad').classList.add('show')}
+function closePad(){const i=$('#qpIn'),k=+i.dataset.q;if(i.value)setQ(k,i.value,true);$('#qpad').classList.remove('show');render()}
+$('#list').addEventListener('click',e=>{if(e.target.matches('input.q')){e.stopPropagation();openPad(+e.target.dataset.q)}},true);
+$('#qpKp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=$('#qpIn'),d=b.dataset.d,v=padKey(i.value,d);i.value=v;setQ(+i.dataset.q,v,d==='=');buzz(15)});
+$('#qpClear').addEventListener('click',()=>{const i=$('#qpIn');i.value='';setQ(+i.dataset.q,'',true)});
+$('#qpOk').addEventListener('click',closePad);
+$('#qpad').addEventListener('click',e=>{if(e.target.id==='qpad')closePad()});
 setCur(curName);
 setRec(recMode);
 setMode(mode);
