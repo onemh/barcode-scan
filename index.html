@@ -120,7 +120,7 @@ li .t{color:var(--sub);font-size:13px}
 <form class="row" id="manual" autocomplete="off"><input type="text" id="mIn" inputmode="numeric" placeholder="바코드 숫자 직접 입력" aria-label="바코드 숫자"><button class="btn dark" style="flex:0 0 auto">추가</button></form>
 
 <h2>찍은 목록 <small id="cnt"></small></h2>
-<p class="note" style="margin:0 0 6px">최근에 찍은 것이 위에 보입니다. 번호가 찍은 순서입니다. 잘못 읽힌 줄은 눌러서 고칠 수 있어요.</p>
+<p class="note" style="margin:0 0 6px">최근에 찍은 것이 위에 보입니다. 번호가 찍은 순서입니다. 줄을 누르면 고치거나 그 앞뒤에 빠진 것을 넣을 수 있어요.</p>
 <ol id="list"></ol>
 <div class="row">
 <button class="btn pri" id="share" hidden>목록 보내기 (카톡·메일)</button>
@@ -137,7 +137,8 @@ li .t{color:var(--sub);font-size:13px}
 <div id="hitfx" aria-hidden="true"><div class="card"><div class="k"></div><svg class="warn" viewBox="0 0 100 88" aria-hidden="true"><path d="M50 4 L96 84 H4 Z" fill="#dc2626" stroke="#dc2626" stroke-width="6" stroke-linejoin="round"/><rect x="44" y="28" width="12" height="32" rx="5" fill="#fff"/><circle cx="50" cy="71" r="6.5" fill="#fff"/></svg><div class="n"></div><div class="c"></div><div class="pn"></div></div></div>
 <div id="toast" role="status"><span></span><button class="btn" hidden></button></div>
 <div id="editBox"><div class="box" role="dialog" aria-labelledby="eTitle"><h3 id="eTitle"></h3><div id="eCur"></div>
-<p class="note" style="margin:0">카메라로 다시 찍거나 바른 번호를 입력하면 이 줄만 바뀌고 순서는 그대로예요.</p>
+<div class="seg" id="eAct" role="radiogroup" aria-label="할 일"><button data-a="rep" role="radio">이 줄 바꾸기</button><button data-a="before" role="radio">앞에 넣기</button><button data-a="after" role="radio">뒤에 넣기</button></div>
+<p class="note" id="eHelp" style="margin:6px 0 0"></p>
 <div class="row"><button class="btn pri big" id="eCam">카메라로 다시 찍기</button></div>
 <form class="row" id="eForm" autocomplete="off" style="flex-wrap:nowrap"><input type="text" id="eIn" inputmode="numeric" placeholder="바른 번호 직접 입력" aria-label="바른 바코드 번호"><button class="btn dark" style="flex:0 0 auto">바꾸기</button></form>
 <div class="row"><button class="btn" id="eDel">이 줄 삭제</button><button class="btn" id="eClose">닫기</button></div></div></div>
@@ -191,7 +192,7 @@ function record(code,how){
   const last=items[items.length-1];
   if(last&&last.c===code){showLast(code,true);skipFx(code);return false}
   items.push({c:code,t:Date.now()});save();render();showLast(code,false);beep('ok');buzz(180);flash();hitFx(code,false);return true}
-let fxT;function hitFx(code,skip,label){const h=$('#hitfx');h.className=skip?'skip':'';h.querySelector('.k').textContent=label?'바꿨습니다':skip?'중복 · 기록 안 함':'찍혔습니다';h.querySelector('.n').textContent=label||(skip?'방금 찍은 것과 같음':items.length+'번');h.querySelector('.c').textContent=code;const pe=h.querySelector('.pn'),nm=pname(code);pe.hidden=nm===null;pe.className='pn'+(nm?'':' no');pe.textContent=nm||'상품목록에 없음';void h.offsetWidth;h.classList.add('show');clearTimeout(fxT);fxT=setTimeout(()=>h.classList.remove('show'),950)}
+let fxT;function hitFx(code,skip,label){const h=$('#hitfx');h.className=skip?'skip':'';h.querySelector('.k').textContent=label?(editAct==='rep'?'바꿨습니다':'끼워 넣었습니다'):skip?'중복 · 기록 안 함':'찍혔습니다';h.querySelector('.n').textContent=label||(skip?'방금 찍은 것과 같음':items.length+'번');h.querySelector('.c').textContent=code;const pe=h.querySelector('.pn'),nm=pname(code);pe.hidden=nm===null;pe.className='pn'+(nm?'':' no');pe.textContent=nm||'상품목록에 없음';void h.offsetWidth;h.classList.add('show');clearTimeout(fxT);fxT=setTimeout(()=>h.classList.remove('show'),950)}
 const skipAt=new Map();function skipFx(code){const now=Date.now();if(now-(skipAt.get(code)||0)<2500)return;skipAt.set(code,now);hitFx(code,true);beep('skip');buzz([50,60,50])}
 function showLast(code,skip){const l=$('#last');l.hidden=false;l.className=(skip?'skip':'')+' pop';setTimeout(()=>l.classList.remove('pop'),300);const nm=pname(code);l.innerHTML='<div><b>'+esc(code)+'</b>'+(nm===null?'':'<span class="pn'+(nm?'':' no')+'">'+esc(nm||'상품목록에 없음')+'</span>')+'</div><span>'+(skip?'직전과 같아 건너뜀':items.length+'번째')+'</span>'}
 function flash(){const s=$('#stage');s.classList.add('hit');setTimeout(()=>s.classList.remove('hit'),350)}
@@ -341,7 +342,7 @@ $('#qList').addEventListener('click',e=>{const li=e.target.closest('li');if(!li|
 let recMode=localStorage.getItem('barcode-rec')==='auto'?'auto':'tap',seen=null,tapT=0;
 function setRec(r){recMode=r;setMode(mode);try{localStorage.setItem('barcode-rec',r)}catch(e){}document.querySelectorAll('#recMode button').forEach(b=>{b.classList.toggle('on',b.dataset.r===r);b.setAttribute('aria-checked',b.dataset.r===r)});seen=null;showSeen();
   if(run)$('#smsg').textContent=r==='tap'&&mode==='inv'?'바코드를 네모 안에 맞추고 화면을 누르세요':'바코드를 네모 안에 비추세요'}
-function showSeen(){const on=run&&mode==='inv'&&recMode==='tap'&&seen&&Date.now()-seen.t<1500,tc=$('#tapcode');tc.hidden=!on;$('#stage').classList.toggle('ready',!!on);if(on){tc.querySelector('span').textContent=editIdx!=null?'누르면 '+(editIdx+1)+'번을 이 번호로 바꿈':'화면을 누르면 기록';tc.querySelector('b').textContent=seen.c;const nm=pname(seen.c);tc.querySelector('i').textContent=nm||'';tc.querySelector('i').hidden=!nm}}
+function showSeen(){const on=run&&mode==='inv'&&recMode==='tap'&&seen&&Date.now()-seen.t<1500,tc=$('#tapcode');tc.hidden=!on;$('#stage').classList.toggle('ready',!!on);if(on){tc.querySelector('span').textContent=editIdx!=null?(editAct==='rep'?'누르면 '+(editIdx+1)+'번을 이 번호로 바꿈':'누르면 '+(editIdx+1)+'번 '+(editAct==='before'?'앞':'뒤')+'에 넣음'):'화면을 누르면 기록';tc.querySelector('b').textContent=seen.c;const nm=pname(seen.c);tc.querySelector('i').textContent=nm||'';tc.querySelector('i').hidden=!nm}}
 setInterval(()=>{if(seen&&Date.now()-seen.t>=1500)showSeen()},300);
 $('#recMode').addEventListener('click',e=>{const r=e.target.dataset&&e.target.dataset.r;if(r)setRec(r)});
 function tapRec(c,force){if(editIdx!=null){replaceAt(c);seen=null;showSeen();return}const last=items[items.length-1];if(!force&&last&&last.c===c){showLast(c,true);hitFx(c,true);beep('skip');buzz([50,60,50]);seen=null;showSeen();toast('직전과 같은 바코드라 기록하지 않았습니다.','그래도 추가',()=>tapRec(c,true));return}
@@ -352,12 +353,18 @@ $('#stage').addEventListener('click',async()=>{if(!run||mode!=='inv'||recMode!==
   if(c){tapRec(c)}
   else{beep(false);buzz([80,60,80]);$('#smsg').textContent='바코드가 안 보여요. 네모 안에 맞춘 뒤 노란 테두리일 때 누르세요'}});
 /* 잘못 읽힌 줄 고치기: 그 줄만 바꾸고 순서 유지 */
-let editIdx=null,editOpen=null;
-function openEdit(k){const it=items[k];if(!it)return;editOpen=k;$('#eTitle').textContent=(k+1)+'번 바코드 고치기';const nm=pname(it.c);
+let editIdx=null,editOpen=null,editAct='rep';
+function setAct(a){editAct=a;document.querySelectorAll('#eAct button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-checked',b.dataset.a===a)});const k=editOpen==null?0:editOpen;
+  $('#eHelp').textContent=a==='rep'?'다시 찍거나 바른 번호를 입력하면 '+(k+1)+'번 줄만 바뀌고 순서는 그대로예요.':a==='before'?'찍거나 입력한 바코드가 '+(k+1)+'번 자리에 들어가고, 원래 '+(k+1)+'번부터 한 칸씩 밀려요.':'찍거나 입력한 바코드가 '+(k+2)+'번 자리('+(k+1)+'번 바로 다음)에 들어가요.';
+  $('#eForm button').textContent=a==='rep'?'바꾸기':'넣기';$('#eCam').textContent=a==='rep'?'카메라로 다시 찍기':'카메라로 찍어서 넣기';$('#eIn').placeholder=a==='rep'?'바른 번호 직접 입력':'넣을 번호 직접 입력'}
+$('#eAct').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(a)setAct(a)});
+function openEdit(k){const it=items[k];if(!it)return;editOpen=k;setAct('rep');$('#eTitle').textContent=(k+1)+'번 줄';const nm=pname(it.c);
   $('#eCur').innerHTML=esc(it.c)+(nm===null?'':'<small>'+esc(nm||'상품목록에 없음')+'</small>');$('#eIn').value='';$('#editBox').classList.add('show')}
 function closeEdit(){$('#editBox').classList.remove('show');editOpen=null}
-function setEditing(k){editIdx=k;const b=$('#editBan');b.hidden=k==null;if(k!=null)b.querySelector('span').textContent=(k+1)+'번 다시 찍는 중 · 바른 바코드를 네모에 맞추세요';seen=null;showSeen()}
+function setEditing(k){editIdx=k;const b=$('#editBan');b.hidden=k==null;if(k!=null)b.querySelector('span').textContent=editAct==='rep'?(k+1)+'번 다시 찍는 중 · 바른 바코드를 네모에 맞추세요':editAct==='before'?(k+1)+'번 앞에 넣을 바코드를 찍으세요':(k+1)+'번 뒤에 넣을 바코드를 찍으세요';seen=null;showSeen()}
 function replaceAt(code){const k=editIdx;setEditing(null);const old=items[k];if(!old)return;
+  if(editAct!=='rep'){const at=editAct==='before'?k:k+1,it={c:code,t:Date.now(),e:1};items.splice(at,0,it);save();render();beep('ok');buzz(180);flash();hitFx(code,false,(at+1)+'번');
+    toast((at+1)+'번 자리에 '+code+' 넣음','되돌리기',()=>{const i=items.indexOf(it);if(i>=0){items.splice(i,1);save();render()}});return}
   if(old.c===code){beep('skip');toast((k+1)+'번과 같은 번호입니다. 바뀐 것이 없습니다.');return}
   items[k]={...old,c:code,e:1};save();render();beep('ok');buzz(180);flash();hitFx(code,false,(k+1)+'번');
   toast((k+1)+'번: '+old.c+' → '+code,'되돌리기',()=>{items[k]=old;save();render()})}
@@ -370,7 +377,7 @@ $('#eCam').addEventListener('click',async()=>{const k=editOpen;closeEdit();if(k=
 $('#eStop').addEventListener('click',()=>setEditing(null));
 $('#eForm').addEventListener('submit',async e=>{e.preventDefault();const k=editOpen,c=clean($('#eIn').value);if(k==null)return;
   if(c.length<6){toast('숫자를 6자리 이상 입력하세요.');return}
-  if(!codeOK(c)&&!await ask(c+'\n일반 바코드(8·12·13자리) 검사에 맞지 않는 번호예요. 그래도 바꿀까요?',[['다시 입력',0],['그래도 바꾸기',1,'pri']]))return;
+  if(!codeOK(c)&&!await ask(c+'\n일반 바코드(8·12·13자리) 검사에 맞지 않는 번호예요. 그래도 '+(editAct==='rep'?'바꿀':'넣을')+'까요?',[['다시 입력',0],['그래도 '+(editAct==='rep'?'바꾸기':'넣기'),1,'pri']]))return;
   closeEdit();setEditing(k);replaceAt(c)});
 setRec(recMode);
 setMode(mode);
