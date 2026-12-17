@@ -41,7 +41,9 @@ h2{font-size:18px;margin:20px 0 4px;display:flex;justify-content:space-between;a
 h2 small{font-size:14px;color:var(--sub);font-weight:400}
 ol{list-style:none;margin:0;padding:0}
 li{display:grid;grid-template-columns:3em minmax(0,1fr) auto 44px;gap:8px;align-items:center;border-bottom:1px solid var(--line);min-height:48px}
-li .n{color:var(--sub);font-variant-numeric:tabular-nums}
+li .n{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:700;border:1px solid var(--line);border-radius:10px;min-height:40px;display:flex;align-items:center;justify-content:center;background:var(--card)}
+#list li.mv{background:#fef3c7;outline:3px solid #f59e0b}#list li.mv .n{background:#f59e0b;color:#fff;border-color:#f59e0b}body.moving #list li:not(.mv) .n{border-color:#f59e0b;border-width:2px}
+#moveBan{position:sticky;top:0;z-index:5;margin:6px 0;padding:10px 12px;border-radius:12px;background:#f59e0b;color:#1f1300;font-weight:700;display:flex;gap:10px;align-items:center}#moveBan span{flex:1}#moveBan .btn{min-height:40px;background:#fff;border:0;color:#1f1300}
 li .c{font-family:"Hanken Grotesk",monospace;font-size:18px;letter-spacing:.5px;overflow-wrap:anywhere}
 li .c small{display:block;font-family:inherit;font-size:14px;letter-spacing:0;color:var(--ink);font-weight:600;line-height:1.3;padding-bottom:4px}li .c small.no{color:var(--sub);font-weight:400}
 #hitfx .pn{font-size:22px;font-weight:800;margin-top:6px;overflow-wrap:anywhere}#hitfx .pn.no{font-size:16px;font-weight:600;color:#b45309}
@@ -120,7 +122,8 @@ li .t{color:var(--sub);font-size:13px}
 <form class="row" id="manual" autocomplete="off"><input type="text" id="mIn" inputmode="numeric" placeholder="바코드 숫자 직접 입력" aria-label="바코드 숫자"><button class="btn dark" style="flex:0 0 auto">추가</button></form>
 
 <h2>찍은 목록 <small id="cnt"></small></h2>
-<p class="note" style="margin:0 0 6px">최근에 찍은 것이 위에 보입니다. 번호가 찍은 순서입니다. 줄을 누르면 고치거나 그 앞뒤에 빠진 것을 넣을 수 있어요.</p>
+<p class="note" style="margin:0 0 6px">최근에 찍은 것이 위에 보입니다. 번호가 찍은 순서입니다. 줄을 누르면 고치거나 그 앞뒤에 빠진 것을 넣을 수 있고, 왼쪽 번호를 누른 뒤 다른 번호를 누르면 그 자리로 옮겨져요.</p>
+<div id="moveBan" hidden><span></span><button class="btn" id="mvStop">취소</button></div>
 <ol id="list"></ol>
 <div class="row">
 <button class="btn pri" id="share" hidden>목록 보내기 (카톡·메일)</button>
@@ -196,12 +199,18 @@ let fxT;function hitFx(code,skip,label){const h=$('#hitfx');h.className=skip?'sk
 const skipAt=new Map();function skipFx(code){const now=Date.now();if(now-(skipAt.get(code)||0)<2500)return;skipAt.set(code,now);hitFx(code,true);beep('skip');buzz([50,60,50])}
 function showLast(code,skip){const l=$('#last');l.hidden=false;l.className=(skip?'skip':'')+' pop';setTimeout(()=>l.classList.remove('pop'),300);const nm=pname(code);l.innerHTML='<div><b>'+esc(code)+'</b>'+(nm===null?'':'<span class="pn'+(nm?'':' no')+'">'+esc(nm||'상품목록에 없음')+'</span>')+'</div><span>'+(skip?'직전과 같아 건너뜀':items.length+'번째')+'</span>'}
 function flash(){const s=$('#stage');s.classList.add('hit');setTimeout(()=>s.classList.remove('hit'),350)}
+/* 순서 옮기기: 번호 누르고 → 옮길 자리의 번호 누르기 */
+let moveIdx=null;
+function setMove(k){moveIdx=k;document.body.classList.toggle('moving',k!=null);const b=$('#moveBan');b.hidden=k==null;if(k!=null)b.querySelector('span').textContent=(k+1)+'번 줄을 옮길 자리의 번호를 누르세요';render()}
+function moveTap(k){if(moveIdx==null){setMove(k);return}const f=moveIdx;if(f===k){setMove(null);return}
+  const before=items.slice(),it=items.splice(f,1)[0];items.splice(k,0,it);save();setMove(null);buzz(60);
+  toast((f+1)+'번 → '+(k+1)+'번 자리로 옮김','되돌리기',()=>{items=before;save();render()})}
 function render(){
   $('#cnt').textContent=items.length?items.length+'개':'';
   $('#meta').textContent=items.length?'지금까지 '+items.length+'개 기록':'찍은 순서대로 번호만 기록합니다';
   const n=items.length,show=items.slice(-300).reverse();
-  $('#list').innerHTML=n?show.map((it,i)=>{const idx=n-i;return`<li data-e="${idx-1}"${it.e?' class="ed"':''}><span class="n">${idx}</span><span class="c">${(()=>{const nm=pname(it.c);return nm===null?'':`<small class="${nm?'':'no'}">${esc(nm||'상품목록에 없음')}</small>`})()}${esc(it.c)}</span><span class="t">${hm(it.t)}</span><button class="del" data-i="${idx-1}" aria-label="${idx}번 삭제">×</button></li>`}).join('')+(n>300?'<li><span></span><span class="note">앞의 '+(n-300)+'개는 파일에 함께 저장됩니다</span></li>':''):'<li class="empty" style="display:block">아직 찍은 바코드가 없습니다.</li>'}
-$('#list').addEventListener('click',e=>{const i=e.target.dataset.i;if(i==null){const li=e.target.closest('li[data-e]');if(li)openEdit(+li.dataset.e);return}const k=+i,it=items[k];items.splice(k,1);save();render();toast((k+1)+'번 '+it.c+' 삭제','되살리기',()=>{items.splice(k,0,it);save();render()})});
+  $('#list').innerHTML=n?show.map((it,i)=>{const idx=n-i;return`<li data-e="${idx-1}" class="${it.e?'ed':''}${moveIdx===idx-1?' mv':''}"><span class="n">${idx}</span><span class="c">${(()=>{const nm=pname(it.c);return nm===null?'':`<small class="${nm?'':'no'}">${esc(nm||'상품목록에 없음')}</small>`})()}${esc(it.c)}</span><span class="t">${hm(it.t)}</span><button class="del" data-i="${idx-1}" aria-label="${idx}번 삭제">×</button></li>`}).join('')+(n>300?'<li><span></span><span class="note">앞의 '+(n-300)+'개는 파일에 함께 저장됩니다</span></li>':''):'<li class="empty" style="display:block">아직 찍은 바코드가 없습니다.</li>'}
+$('#list').addEventListener('click',e=>{const i=e.target.dataset.i;if(i==null){const li=e.target.closest('li[data-e]');if(!li)return;const k=+li.dataset.e;if(e.target.closest('.n')||moveIdx!=null){moveTap(k);return}openEdit(k);return}const k=+i,it=items[k];items.splice(k,1);save();render();toast((k+1)+'번 '+it.c+' 삭제','되살리기',()=>{items.splice(k,0,it);save();render()})});
 $('#undo').addEventListener('click',()=>{const it=items.pop();if(!it)return;save();render();$('#last').hidden=true;toast(it.c+' 취소','되살리기',()=>{items.push(it);save();render()})});
 $('#clear').addEventListener('click',async()=>{if(!items.length)return;const v=await ask('지금 목록('+items.length+'개)을 지우고 새로 시작할까요?\n먼저 보내거나 저장했는지 확인하세요.',[['취소',0],['지우고 새로 시작',1,'pri']]);if(v){items=[];save();render();$('#last').hidden=true}});
 /* 직접 입력: 직전과 같으면 "그래도 추가"를 보여주고, 12·13자리 끝자리 검사 숫자가 틀리면 경고. 8자리 매장 자체 코드는 검사 숫자가 없어 경고하지 않음 */
@@ -380,6 +389,7 @@ $('#eForm').addEventListener('submit',async e=>{e.preventDefault();const k=editO
   if(c.length<6){toast('숫자를 6자리 이상 입력하세요.');return}
   if(!codeOK(c)&&!await ask(c+'\n일반 바코드(8·12·13자리) 검사에 맞지 않는 번호예요. 그래도 '+(editAct==='rep'?'바꿀':'넣을')+'까요?',[['다시 입력',0],['그래도 '+(editAct==='rep'?'바꾸기':'넣기'),1,'pri']]))return;
   closeEdit();setEditing(k);replaceAt(c)});
+$('#mvStop').addEventListener('click',()=>setMove(null));
 setRec(recMode);
 setMode(mode);
 render();loadProd();
