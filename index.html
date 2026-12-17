@@ -179,7 +179,7 @@ let prod=null,prodInfo=null;
 function normCode(c){c=clean(c);if(c.length>=18&&c.length<=22&&c[0]==='2')c=c.slice(0,8);return c.replace(/^0+/,'')}
 function pname(c){if(!prod)return null;const r=prod.get(normCode(c));return r?(r.s?r.n+' '+r.s:r.n):''}
 function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}if(f||row.length){row.push(f);rows.push(row)}return rows}
-function buildProd(text){const m=new Map();for(const r of parseCSV(text.replace(/^﻿/,''))){const k=normCode(r[0]||'');if(!k||!/^\d/.test(r[0].trim()))continue;const nm=(r[1]||'').trim(),sp=(r[2]||'').trim();if(nm)m.set(k,{c:r[0].trim(),n:nm,s:sp,p:Number(String(r[3]||'').replace(/[^\d.-]/g,''))||0})}return m}
+function buildProd(text){const m=new Map();for(let r of parseCSV(text.replace(/^﻿/,''))){if(r.length>2&&/^\d{1,7}$/.test((r[0]||'').trim())&&/^\d+$/.test((r[1]||'').trim()))r=[r[0].trim()+r[1].trim(),...r.slice(2)];const k=normCode(r[0]||'');if(!k||!/^\d/.test(r[0].trim()))continue;const nm=(r[1]||'').trim(),sp=(r[2]||'').trim();if(nm)m.set(k,{c:r[0].trim(),n:nm,s:sp,p:Number(String(r[3]||'').replace(/[^\d.-]/g,''))||0})}return m}
 function idb(){return new Promise((ok,no)=>{const r=indexedDB.open('barcode-mobile',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function kv(k,v,del){const d=await idb();return new Promise((ok,no)=>{const tx=d.transaction('kv',v===undefined&&!del?'readonly':'readwrite'),st=tx.objectStore('kv');const r=del?st.delete(k):v===undefined?st.get(k):st.put(v,k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function prodUI(){const s=$('#prodStat');if(prod){const d=new Date(prodInfo.t);s.textContent='불러온 상품목록: '+prod.size.toLocaleString()+'개 ('+(d.getMonth()+1)+'월 '+d.getDate()+'일 '+(prodInfo.name||'')+')';$('#prodDel').hidden=false}else{s.textContent='상품목록을 불러오면 찍을 때 상품명이 함께 보입니다.';$('#prodDel').hidden=true}}
@@ -300,7 +300,8 @@ $('#gal').addEventListener('change',e=>{takeFiles(e.target.files);e.target.value
 
 /* 내보내기 */
 function stampName(){const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes())}
-function csv(){return '﻿순번,상품코드,촬영시각\r\n'+items.map((it,i)=>(i+1)+','+it.c+','+full(it.t)).join('\r\n')+'\r\n'}
+/* 회사 PC 보안프로그램이 13자리 숫자를 주민번호로 오인하므로 바코드를 앞 7자리와 나머지로 나눠 저장 */
+function csv(){return '﻿순번,바코드앞7,바코드뒤,촬영시각\r\n'+items.map((it,i)=>(i+1)+','+it.c.slice(0,7)+','+it.c.slice(7)+','+full(it.t)).join('\r\n')+'\r\n'}
 let dl,dlReady;try{if(window.claude&&window.claude.use)dlReady=window.claude.use('downloads').then(x=>dl=x).catch(()=>dl=null)}catch(e){}
 async function saveFile(name,text){const blob=new Blob([text],{type:'text/csv'});
   if(window.claude){if(dlReady&&dl===undefined)await Promise.race([dlReady,new Promise(r=>setTimeout(r,4000))]);
