@@ -310,7 +310,9 @@ $('#gal').addEventListener('change',e=>{takeFiles(e.target.files);e.target.value
 /* 내보내기 */
 function stampName(){const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes())}
 /* 회사 PC 보안프로그램이 13자리 숫자를 주민번호로 오인하므로 바코드를 앞 7자리와 나머지로 나눠 저장 */
-function csv(){return '﻿순번,바코드앞7,바코드뒤,바코드뒤2,촬영시각\n'+items.map((it,i)=>(i+1)+','+it.c.slice(0,7)+','+it.c.slice(7,13)+','+it.c.slice(13)+','+full(it.t)).join('\n')+'\n'}
+/* 엑셀에서 열어도 앞의 0이 지워지지 않게 ="0012" 텍스트 형식으로, 전체 자릿수도 함께 */
+const tx=v=>v?'="'+v+'"':'';
+function csv(){return '﻿순번,바코드앞7,바코드뒤,바코드뒤2,자릿수,촬영시각\n'+items.map((it,i)=>(i+1)+','+tx(it.c.slice(0,7))+','+tx(it.c.slice(7,13))+','+tx(it.c.slice(13))+','+it.c.length+','+full(it.t)).join('\n')+'\n'}
 let dl,dlReady;try{if(window.claude&&window.claude.use)dlReady=window.claude.use('downloads').then(x=>dl=x).catch(()=>dl=null)}catch(e){}
 async function saveFile(name,text){const blob=new Blob([text],{type:'text/csv'});
   if(window.claude){if(dlReady&&dl===undefined)await Promise.race([dlReady,new Promise(r=>setTimeout(r,4000))]);
