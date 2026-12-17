@@ -148,8 +148,8 @@ li .t{color:var(--sub);font-size:13px}
 <div class="row"><button class="btn" id="blankBtn">빈 줄 넣기</button><button class="btn" id="undo">마지막 취소</button><button class="btn" id="clear">새 목록 시작</button></div>
 </div>
 <div id="prodBox"><h3>상품명 보기</h3><p class="note" id="prodStat" style="margin:4px 0 0"></p>
-<div class="row"><label class="btn">상품목록 파일 불러오기<input type="file" id="prodIn" accept=".csv,text/csv,text/plain"></label><button class="btn" id="prodDel" hidden>상품목록 지우기</button></div>
-<p class="note" style="margin:8px 0 0">PC의 상품목록 CSV 파일(코드·상품명·규격·매가)을 카톡 나에게 보내기 등으로 휴대폰에 옮긴 뒤 한 번만 불러오면 됩니다. 이 휴대폰에만 저장되고 어디로도 전송되지 않습니다. 상품이 바뀌면 새 파일로 다시 불러오세요.</p></div>
+<div class="row"><label class="btn">상품목록 파일 불러오기<input type="file" id="prodIn" accept=".csv,.txt,.tsv,text/csv,text/plain,text/comma-separated-values,text/tab-separated-values,application/vnd.ms-excel,application/octet-stream"></label><button class="btn" id="prodDel" hidden>상품목록 지우기</button></div>
+<p class="note" style="margin:8px 0 0">PC 재고조사 페이지 설정의 <b>휴대폰용 상품목록 내보내기</b>로 만든 파일을 메일 등으로 휴대폰에 받아 저장한 뒤, 위 단추로 한 번만 불러오면 됩니다. (예전 상품목록 CSV도 읽습니다.) 이 휴대폰에만 저장되고 어디로도 전송되지 않습니다. 상품이 바뀌면 새 파일로 다시 불러오세요.</p></div>
 <p class="note">직전과 같은 바코드가 연달아 비치면 한 번만 기록하고, 사이에 다른 상품을 찍었다면 같은 상품도 다시 기록합니다. 목록은 이 휴대폰 브라우저에만 저장되고 어디로도 전송되지 않습니다. 저장한 파일이나 복사한 번호를 PC 재고조사 페이지에 넣으면 상품명이 채워집니다.</p>
 </main>
 <div id="hitfx" aria-hidden="true"><div class="card"><div class="k"></div><svg class="warn" viewBox="0 0 100 88" aria-hidden="true"><path d="M50 4 L96 84 H4 Z" fill="#dc2626" stroke="#dc2626" stroke-width="6" stroke-linejoin="round"/><rect x="44" y="28" width="12" height="32" rx="5" fill="#fff"/><circle cx="50" cy="71" r="6.5" fill="#fff"/></svg><div class="n"></div><div class="c"></div><div class="pn"></div></div></div>
@@ -213,7 +213,19 @@ let prod=null,prodInfo=null;
 function normCode(c){c=clean(c);if(c.length>=18&&c.length<=22&&c[0]==='2')c=c.slice(0,8);return c.replace(/^0+/,'')}
 function pname(c){if(!prod)return null;const r=prod.get(normCode(c));return r?(r.s?r.n+' '+r.s:r.n):''}
 function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}if(f||row.length){row.push(f);rows.push(row)}return rows}
-function buildProd(text){const m=new Map(),rows=parseCSV(text.replace(/^﻿/,'')),split=rows.length&&/앞7/.test(rows[0][0]||'');for(let r of rows){if(split||(r.length>2&&/^\d{1,7}$/.test((r[0]||'').trim())&&/^\d+$/.test((r[1]||'').trim())))r=[(r[0]||'').trim()+(r[1]||'').trim(),...r.slice(2)];const k=normCode(r[0]||'');if(!k||!/^\d/.test(r[0].trim()))continue;const nm=(r[1]||'').trim(),sp=(r[2]||'').trim();if(nm)m.set(k,{c:r[0].trim(),n:nm,s:sp,p:Number(String(r[3]||'').replace(/[^\d.-]/g,''))||0})}return m}
+/* 상품목록 파일: PC '휴대폰용 상품목록 내보내기'(바코드앞7,바코드뒤,상품명,규격,매가), 예전 A코드·B상품명 CSV, 엑셀 복사(탭), '~'코드(보안 변환본), ="0012" 칸 모두 읽음 */
+function unCode(c){const n=parseInt(c[1],16);let v=0n;for(const ch of c.slice(2).toLowerCase())v=v*36n+BigInt(parseInt(ch,36));return v.toString().padStart(n,'0')}
+function buildProd(text){const m=new Map();text=text.replace(/^\uFEFF/,'');const l0=text.slice(0,(text.indexOf('\n')+1||text.length+1)-1);
+  const rows=(l0.includes('\t')&&!l0.includes(','))?text.split(/\r?\n/).map(l=>l.split('\t')):parseCSV(text);
+  const cell=v=>String(v==null?'':v).trim().replace(/^=/,'').replace(/^"(.*)"$/,'$1').trim();
+  const H=(rows[0]||[]).map(h=>cell(h).replace(/\s/g,''));let ix=null;
+  const sp=H.map((h,i)=>/앞7|^바코드뒤\d*$|^(제조사|상품고유)코드$/.test(h)?i:-1).filter(i=>i>=0),fi=re=>H.findIndex(h=>re.test(h));
+  const nm=fi(/상품명|품명|제품명/);if(nm>=0){const cd=sp.length?-1:fi(/^(상품코드|바코드|코드|품목코드|제품코드|대표바코드)$/);if(sp.length||cd>=0)ix={sp:sp.length?sp:[cd],n:nm,s:fi(/규격|용량/),p:fi(/매가|판매가|판매단가|소비자가/)}}
+  for(let r of (ix?rows.slice(1):rows)){r=r.map(cell);let raw,nmv,spv,pv;
+    if(ix){raw=ix.sp.map(i=>r[i]||'').join('');nmv=r[ix.n];spv=ix.s>=0?r[ix.s]:'';pv=ix.p>=0?r[ix.p]:''}
+    else{if(r.length>2&&/^\d{1,7}$/.test(r[0]||'')&&/^\d+$/.test(r[1]||''))r=[r[0]+r[1],...r.slice(2)];raw=r[0]||'';nmv=r[1];spv=r[2];pv=r[3]}
+    if(/^~[0-9a-f][0-9a-z]+$/i.test(raw))raw=unCode(raw);else if(!/^\d/.test(raw))continue;else raw=clean(raw);
+    const k=normCode(raw);nmv=(nmv||'').trim();if(k&&nmv)m.set(k,{c:raw,n:nmv,s:(spv||'').trim(),p:Number(String(pv||'').replace(/[^\d.-]/g,''))||0})}return m}
 function idb(){return new Promise((ok,no)=>{const r=indexedDB.open('barcode-mobile',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function kv(k,v,del){const d=await idb();return new Promise((ok,no)=>{const tx=d.transaction('kv',v===undefined&&!del?'readonly':'readwrite'),st=tx.objectStore('kv');const r=del?st.delete(k):v===undefined?st.get(k):st.put(v,k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function prodUI(){const s=$('#prodStat');if(prod){const d=new Date(prodInfo.t);s.textContent='불러온 상품목록: '+prod.size.toLocaleString()+'개 ('+(d.getMonth()+1)+'월 '+d.getDate()+'일 '+(prodInfo.name||'')+')';$('#prodDel').hidden=false}else{s.textContent='상품목록을 불러오면 찍을 때 상품명이 함께 보입니다.';$('#prodDel').hidden=true}}
@@ -499,7 +511,7 @@ setMode(mode);
 render();loadProd();
 $('#prodIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#prodStat').textContent='읽는 중…';
   try{let buf=await f.arrayBuffer(),text=new TextDecoder('utf-8').decode(buf);if(text.includes('\uFFFD'))text=new TextDecoder('euc-kr').decode(buf);
-    const m=buildProd(text);if(!m.size){prodUI();toast('상품 코드를 찾지 못했습니다. A열 코드, B열 상품명인 CSV인지 확인하세요.');return}
+    const m=buildProd(text);if(!m.size){prodUI();toast('상품 코드를 찾지 못했습니다. PC에서 내보낸 휴대폰용 상품목록 파일인지 확인하세요.');return}
     const info={text,name:f.name,t:Date.now()};try{await kv('prod',info)}catch(x){toast('휴대폰에 저장하지 못했습니다. 이번 화면에서만 쓰입니다.')}
     prod=m;prodInfo=info;prodUI();render();toast('상품목록 '+m.size.toLocaleString()+'개를 불러왔습니다.')}catch(x){prodUI();toast('파일을 읽지 못했습니다.')}});
 $('#prodDel').addEventListener('click',async()=>{if(await ask('이 휴대폰에 저장된 상품목록을 지울까요?',[['취소',0],['지우기',1,'pri']])){try{await kv('prod',undefined,true)}catch(e){}prod=null;prodInfo=null;prodUI();render()}});
