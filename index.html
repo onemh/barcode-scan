@@ -321,7 +321,12 @@ async function start(){
   const det=await getBD();if(!det)loadZW().then(ok=>{if(!ok)loadZX().catch(e=>toast(e.message))});
   $('#smsg').textContent=recMode==='tap'&&mode==='inv'?'바코드를 네모 안에 맞추고 화면을 누르세요':'바코드를 네모 안에 비추세요';tick()}
 function stop(){run=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;$('#idle').hidden=false;$('#guide').hidden=true;$('#smsg').textContent='';$('#go').textContent=mode==='look'?'카메라 켜고 상품 조회':'카메라 켜고 연속 촬영';$('#torch').hidden=true;torchOn=false;$('#torch').classList.remove('on')}
-$('#go').addEventListener('click',()=>run?stop():start());
+/* 카메라를 켜 둔 채 나갔으면 다음에 열 때(또는 앱으로 돌아올 때) 자동으로 다시 켬. 끄기를 누르면 기억 안 함 */
+const camKey='barcode-cam',camWanted=()=>localStorage.getItem(camKey)==='1';
+$('#go').addEventListener('click',()=>{try{localStorage.setItem(camKey,run?'0':'1')}catch(e){}run?stop():start()});
+const autoCam=()=>{if(camWanted()&&!run&&$('#photoBox').hidden&&document.visibilityState==='visible')start()};
+setTimeout(autoCam,300);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(autoCam,200);else if(run){stop()}});
 let torchOn=false;$('#torch').addEventListener('click',async()=>{if(!track)return;torchOn=!torchOn;try{await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){torchOn=false;toast('손전등을 켤 수 없습니다.')}$('#torch').classList.toggle('on',torchOn)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&run)stop()});
 
