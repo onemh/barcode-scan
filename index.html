@@ -45,7 +45,7 @@ li .n{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:700;border:
 #list li.mv{background:#fef3c7;outline:3px solid #f59e0b}#list li.mv .n{background:#f59e0b;color:#fff;border-color:#f59e0b}body.moving #list li:not(.mv) .n{border-color:#f59e0b;border-width:2px}
 #moveBan{position:sticky;top:0;z-index:5;margin:6px 0;padding:10px 12px;border-radius:12px;background:#f59e0b;color:#1f1300;font-weight:700;display:flex;gap:10px;align-items:center}#moveBan span{flex:1}#moveBan .btn{min-height:40px;background:#fff;border:0;color:#1f1300}
 li .c{font-family:"Hanken Grotesk",monospace;font-size:18px;letter-spacing:.5px;overflow-wrap:anywhere}
-li .c small{display:block;font-family:inherit;font-size:14px;letter-spacing:0;color:var(--ink);font-weight:600;line-height:1.3;padding-bottom:4px}li .c small.no{color:var(--sub);font-weight:400}
+li .c .blank{color:var(--sub);font-family:inherit;letter-spacing:0;font-size:15px}li .c small{display:block;font-family:inherit;font-size:14px;letter-spacing:0;color:var(--ink);font-weight:600;line-height:1.3;padding-bottom:4px}li .c small.no{color:var(--sub);font-weight:400}
 #hitfx .pn{font-size:22px;font-weight:800;margin-top:6px;overflow-wrap:anywhere}#hitfx .pn.no{font-size:16px;font-weight:600;color:#b45309}
 #last .pn{display:block;font-size:17px;font-weight:700;color:var(--ink);white-space:normal}#last .pn.no{font-weight:400;color:var(--sub)}
 .tabs{display:flex;gap:6px;margin-top:12px;background:var(--line);padding:4px;border-radius:14px}.tabs button{flex:1;min-height:48px;border:0;border-radius:11px;background:none;color:var(--ink);font:inherit;font-weight:700;font-size:17px;cursor:pointer}.tabs button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.18)}
@@ -137,7 +137,7 @@ li .t{color:var(--sub);font-size:13px}
 <button class="btn" id="loadBtn">저장한 목록</button>
 <button class="btn" id="copy">번호 복사</button>
 </div>
-<div class="row"><button class="btn" id="undo">마지막 취소</button><button class="btn" id="clear">새 목록 시작</button></div>
+<div class="row"><button class="btn" id="blankBtn">빈 줄 넣기</button><button class="btn" id="undo">마지막 취소</button><button class="btn" id="clear">새 목록 시작</button></div>
 </div>
 <div id="prodBox"><h3>상품명 보기</h3><p class="note" id="prodStat" style="margin:4px 0 0"></p>
 <div class="row"><label class="btn">상품목록 파일 불러오기<input type="file" id="prodIn" accept=".csv,text/csv,text/plain"></label><button class="btn" id="prodDel" hidden>상품목록 지우기</button></div>
@@ -150,6 +150,7 @@ li .t{color:var(--sub);font-size:13px}
 <div class="seg" id="eAct" role="radiogroup" aria-label="할 일"><button data-a="rep" role="radio">이 줄 바꾸기</button><button data-a="before" role="radio">앞에 넣기</button><button data-a="after" role="radio">뒤에 넣기</button></div>
 <p class="note" id="eHelp" style="margin:6px 0 0"></p>
 <div class="row"><button class="btn pri big" id="eCam">카메라로 다시 찍기</button></div>
+<div class="row" id="eBlankRow"><button class="btn" id="eBlank">빈 줄 넣기</button></div>
 <form class="row" id="eForm" autocomplete="off" style="flex-wrap:nowrap"><input type="text" id="eIn" inputmode="numeric" placeholder="바른 번호 직접 입력" aria-label="바른 바코드 번호"><button class="btn dark" style="flex:0 0 auto">바꾸기</button></form>
 <div class="row"><button class="btn" id="eDel">이 줄 삭제</button><button class="btn" id="eClose">닫기</button></div></div></div>
 <div class="sheet" id="saveBox"><div class="box" role="dialog" aria-labelledby="svT"><h3 id="svT">목록 저장</h3>
@@ -175,6 +176,9 @@ let zxP;function loadZX(){return zxP||(zxP=new Promise((ok,no)=>{const s=documen
 /* 저장 */
 const KEY='barcode-mobile-list';
 let items=[];
+/* 빈 줄(구분용, {c:'',b:1})은 직전 중복 검사에서 무시 */
+function lastReal(){for(let i=items.length-1;i>=0;i--)if(!items[i].b)return items[i];return null}
+const lab=it=>it.b?'빈 줄':it.c;const realN=()=>items.filter(x=>!x.b).length;
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.items))items=v.items}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({items}))}catch(e){}}
 
@@ -208,7 +212,7 @@ function clean(v){return String(v||'').replace(/\D/g,'')}
 /* 기록 */
 function record(code,how){
   if(editIdx!=null){replaceAt(code);return true}
-  const last=items[items.length-1];
+  const last=lastReal();
   if(last&&last.c===code){showLast(code,true);skipFx(code);return false}
   items.push({c:code,t:Date.now()});save();render();showLast(code,false);beep('ok');buzz(180);flash();hitFx(code,false);return true}
 let fxT;function hitFx(code,skip,label){const h=$('#hitfx');h.className=skip?'skip':'';h.querySelector('.k').textContent=label?(editAct==='rep'?'바꿨습니다':'끼워 넣었습니다'):skip?'중복 · 기록 안 함':'찍혔습니다';h.querySelector('.n').textContent=label||(skip?'방금 찍은 것과 같음':items.length+'번');h.querySelector('.c').textContent=code;const pe=h.querySelector('.pn'),nm=pname(code);pe.hidden=nm===null;pe.className='pn'+(nm?'':' no');pe.textContent=nm||'상품목록에 없음';void h.offsetWidth;h.classList.add('show');clearTimeout(fxT);fxT=setTimeout(()=>h.classList.remove('show'),950)}
@@ -222,12 +226,12 @@ function moveTap(k){if(moveIdx==null){setMove(k);return}const f=moveIdx;if(f===k
   const before=items.slice(),it=items.splice(f,1)[0];items.splice(k,0,it);save();setMove(null);buzz(60);
   toast((f+1)+'번 → '+(k+1)+'번 자리로 옮김','되돌리기',()=>{items=before;save();render()})}
 function render(){
-  $('#cnt').textContent=items.length?items.length+'개':'';
-  $('#meta').textContent=items.length?'지금까지 '+items.length+'개 기록':'찍은 순서대로 번호만 기록합니다';
+  const rn=realN(),bn=items.length-rn;$('#cnt').textContent=items.length?rn+'개'+(bn?' · 빈 줄 '+bn:''):'';
+  $('#meta').textContent=items.length?'지금까지 '+rn+'개 기록':'찍은 순서대로 번호만 기록합니다';
   const n=items.length,show=items.slice(-300).reverse();
-  $('#list').innerHTML=n?show.map((it,i)=>{const idx=n-i;return`<li data-e="${idx-1}" class="${it.e?'ed':''}${moveIdx===idx-1?' mv':''}"><span class="n">${idx}</span><span class="c">${(()=>{const nm=pname(it.c);return nm===null?'':`<small class="${nm?'':'no'}">${esc(nm||'상품목록에 없음')}</small>`})()}${esc(it.c)}</span><span class="t">${hm(it.t)}</span><button class="del" data-i="${idx-1}" aria-label="${idx}번 삭제">×</button></li>`}).join('')+(n>300?'<li><span></span><span class="note">앞의 '+(n-300)+'개는 파일에 함께 저장됩니다</span></li>':''):'<li class="empty" style="display:block">아직 찍은 바코드가 없습니다.</li>'}
-$('#list').addEventListener('click',e=>{const i=e.target.dataset.i;if(i==null){const li=e.target.closest('li[data-e]');if(!li)return;const k=+li.dataset.e;if(e.target.closest('.n')||moveIdx!=null){moveTap(k);return}openEdit(k);return}const k=+i,it=items[k];items.splice(k,1);save();render();toast((k+1)+'번 '+it.c+' 삭제','되살리기',()=>{items.splice(k,0,it);save();render()})});
-$('#undo').addEventListener('click',()=>{const it=items.pop();if(!it)return;save();render();$('#last').hidden=true;toast(it.c+' 취소','되살리기',()=>{items.push(it);save();render()})});
+  $('#list').innerHTML=n?show.map((it,i)=>{const idx=n-i;return`<li data-e="${idx-1}" class="${it.e?'ed':''}${moveIdx===idx-1?' mv':''}"><span class="n">${idx}</span><span class="c">${it.b?'<span class="blank">— 빈 줄 —</span>':(()=>{const nm=pname(it.c);return nm===null?'':`<small class="${nm?'':'no'}">${esc(nm||'상품목록에 없음')}</small>`})()+esc(it.c)}</span><span class="t">${hm(it.t)}</span><button class="del" data-i="${idx-1}" aria-label="${idx}번 삭제">×</button></li>`}).join('')+(n>300?'<li><span></span><span class="note">앞의 '+(n-300)+'개는 파일에 함께 저장됩니다</span></li>':''):'<li class="empty" style="display:block">아직 찍은 바코드가 없습니다.</li>'}
+$('#list').addEventListener('click',e=>{const i=e.target.dataset.i;if(i==null){const li=e.target.closest('li[data-e]');if(!li)return;const k=+li.dataset.e;if(e.target.closest('.n')||moveIdx!=null){moveTap(k);return}openEdit(k);return}const k=+i,it=items[k];items.splice(k,1);save();render();toast((k+1)+'번 '+lab(it)+' 삭제','되살리기',()=>{items.splice(k,0,it);save();render()})});
+$('#undo').addEventListener('click',()=>{const it=items.pop();if(!it)return;save();render();$('#last').hidden=true;toast(lab(it)+' 취소','되살리기',()=>{items.push(it);save();render()})});
 $('#clear').addEventListener('click',async()=>{if(!items.length)return;const v=await ask('지금 목록('+items.length+'개)을 지우고 새로 시작할까요?\n먼저 보내거나 저장했는지 확인하세요.',[['취소',0],['지우고 새로 시작',1,'pri']]);if(v){items=[];save();setCur('');render();$('#last').hidden=true}});
 /* 직접 입력: 직전과 같으면 "그래도 추가"를 보여주고, 12·13자리 끝자리 검사 숫자가 틀리면 경고. 8자리 매장 자체 코드는 검사 숫자가 없어 경고하지 않음 */
 $('#manual').addEventListener('submit',e=>{e.preventDefault();const c=clean($('#mIn').value);if(c.length<6){toast('숫자를 6자리 이상 입력하세요.');return}
@@ -277,7 +281,7 @@ function accept(code){
   candN++;candT=now;if(candN<2)return;
   if(editIdx!=null&&mode==='inv'){recent.set(code,now);seenT=now;coolT=now+700;cand=null;replaceAt(code);return}
   if(mode==='look'){if(recent.has(code)&&now-recent.get(code)<2500)return;recent.set(code,now);coolT=now+700;cand=null;lookup(code);return}
-  const last=items[items.length-1];
+  const last=lastReal();
   if(last&&last.c===code){const gap=now-seenT;seenT=now;if(now-last.t>2500&&gap>1200){showLast(code,true);skipFx(code)}return}
   if(recent.has(code)&&now-recent.get(code)<2500)return;
   if(record(code,'live')){seenT=now;recent.set(code,now);coolT=now+700;cand=null}}
@@ -328,7 +332,7 @@ function stampName(){const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth
 /* 회사 PC 보안프로그램이 13자리 숫자를 주민번호로 오인하므로 바코드를 앞 7자리와 나머지로 나눠 저장 */
 /* 엑셀에서 열어도 앞의 0이 지워지지 않게 ="0012" 텍스트 형식으로, 전체 자릿수도 함께 */
 const tx=v=>v?'="'+v+'"':'';
-function csv(){return '﻿순번,바코드앞7,바코드뒤,바코드뒤2,자릿수,촬영시각\n'+items.map((it,i)=>(i+1)+','+tx(it.c.slice(0,7))+','+tx(it.c.slice(7,13))+','+tx(it.c.slice(13))+','+it.c.length+','+full(it.t)).join('\n')+'\n'}
+function csv(){return '﻿순번,바코드앞7,바코드뒤,바코드뒤2,자릿수,촬영시각\n'+items.map((it,i)=>it.b?(i+1)+',빈줄,,,0,'+full(it.t):(i+1)+','+tx(it.c.slice(0,7))+','+tx(it.c.slice(7,13))+','+tx(it.c.slice(13))+','+it.c.length+','+full(it.t)).join('\n')+'\n'}
 let dl,dlReady;try{if(window.claude&&window.claude.use)dlReady=window.claude.use('downloads').then(x=>dl=x).catch(()=>dl=null)}catch(e){}
 async function saveFile(name,text){const blob=new Blob([text],{type:'text/csv'});
   if(window.claude){if(dlReady&&dl===undefined)await Promise.race([dlReady,new Promise(r=>setTimeout(r,4000))]);
@@ -361,7 +365,7 @@ $('#ldList').addEventListener('click',async e=>{const ld=e.target.dataset.ld,rm=
     if(items.length&&!same&&!(curName&&all[curName]&&JSON.stringify(all[curName].items)===JSON.stringify(items))){$('#loadBox').classList.remove('show');if(!await ask('지금 목록('+items.length+'개)은 저장하지 않은 내용이 있어요.\n'+ld+'(으)로 바꿀까요?',[['취소',0],['바꾸기',1,'pri']])){showLoad();return}}
     const before=items.slice(),bName=curName;items=v.items.slice();save();setCur(ld);render();$('#last').hidden=true;$('#loadBox').classList.remove('show');toast(ld+' 불러옴 ('+items.length+'개)','되돌리기',()=>{items=before;save();setCur(bName);render()})}
   else if(rm!=null){if(!await ask(rm+' 목록을 휴대폰에서 지울까요?',[['취소',0],['삭제',1,'pri']])){showLoad();return}delete all[rm];try{await kv('saved',all)}catch(x){}if(rm===curName)setCur('');showLoad()}});
-$('#copy').addEventListener('click',async()=>{if(!items.length){toast('목록이 비어 있습니다.');return}try{await navigator.clipboard.writeText(items.map(x=>x.c).join('\n'));toast(items.length+'개 번호를 복사했습니다. 카톡 등에 붙여넣어 PC로 보내세요.')}catch(e){toast('복사가 막혀 있습니다. "목록 파일 저장"을 쓰세요.')}});
+$('#copy').addEventListener('click',async()=>{if(!items.length){toast('목록이 비어 있습니다.');return}try{await navigator.clipboard.writeText(items.map(x=>x.b?'-':x.c).join('\n'));toast(items.length+'개 번호를 복사했습니다. 카톡 등에 붙여넣어 PC로 보내세요.')}catch(e){toast('복사가 막혀 있습니다. "목록 파일 저장"을 쓰세요.')}});
 const canShare=(()=>{try{return !window.claude&&navigator.canShare&&navigator.canShare({files:[new File(['x'],'a.csv',{type:'text/csv'})]})}catch(e){return false}})();
 $('#share').hidden=!canShare;
 $('#share').addEventListener('click',async()=>{if(!items.length){toast('목록이 비어 있습니다.');return}const f=new File([csv()],(curName||'재고실사_'+today())+'.csv',{type:'text/csv'});try{await navigator.share({files:[f],title:'바코드 목록'})}catch(e){if(e&&e.name!=='AbortError')toast('보내기를 할 수 없습니다. 파일 저장을 쓰세요.')}});
@@ -398,7 +402,7 @@ function setRec(r){recMode=r;setMode(mode);try{localStorage.setItem('barcode-rec
 function showSeen(){const on=run&&mode==='inv'&&recMode==='tap'&&seen&&Date.now()-seen.t<1500,tc=$('#tapcode');tc.hidden=!on;$('#stage').classList.toggle('ready',!!on);if(on){tc.querySelector('span').textContent=editIdx!=null?(editAct==='rep'?'누르면 '+(editIdx+1)+'번을 이 번호로 바꿈':'누르면 '+(editIdx+1)+'번 '+(editAct==='before'?'앞':'뒤')+'에 넣음'):'화면을 누르면 기록';tc.querySelector('b').textContent=seen.c;const nm=pname(seen.c);tc.querySelector('i').textContent=nm||'';tc.querySelector('i').hidden=!nm}}
 setInterval(()=>{if(seen&&Date.now()-seen.t>=1500)showSeen()},300);
 $('#recMode').addEventListener('click',e=>{const r=e.target.dataset&&e.target.dataset.r;if(r)setRec(r)});
-function tapRec(c,force){if(editIdx!=null){replaceAt(c);seen=null;showSeen();return}const last=items[items.length-1];if(!force&&last&&last.c===c){showLast(c,true);hitFx(c,true);beep('skip');buzz([50,60,50]);seen=null;showSeen();toast('직전과 같은 바코드라 기록하지 않았습니다.','그래도 추가',()=>tapRec(c,true));return}
+function tapRec(c,force){if(editIdx!=null){replaceAt(c);seen=null;showSeen();return}const last=lastReal();if(!force&&last&&last.c===c){showLast(c,true);hitFx(c,true);beep('skip');buzz([50,60,50]);seen=null;showSeen();toast('직전과 같은 바코드라 기록하지 않았습니다.','그래도 추가',()=>tapRec(c,true));return}
   items.push({c,t:Date.now()});save();render();showLast(c,false);beep('ok');buzz(180);flash();hitFx(c,false);seen=null;showSeen()}
 $('#stage').addEventListener('click',async()=>{if(!run||mode!=='inv'||recMode!=='tap')return;const now=Date.now();if(now-tapT<600)return;tapT=now;
   if(seen&&now-seen.t<1500){tapRec(seen.c);return}
@@ -409,25 +413,29 @@ $('#stage').addEventListener('click',async()=>{if(!run||mode!=='inv'||recMode!==
 let editIdx=null,editOpen=null,editAct='rep';
 function setAct(a){editAct=a;document.querySelectorAll('#eAct button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.setAttribute('aria-checked',b.dataset.a===a)});const k=editOpen==null?0:editOpen;
   $('#eHelp').textContent=a==='rep'?'다시 찍거나 바른 번호를 입력하면 '+(k+1)+'번 줄만 바뀌고 순서는 그대로예요.':a==='before'?'찍거나 입력한 바코드가 '+(k+1)+'번 자리에 들어가고, 원래 '+(k+1)+'번부터 한 칸씩 밀려요.':'찍거나 입력한 바코드가 '+(k+2)+'번 자리('+(k+1)+'번 바로 다음)에 들어가요.';
-  $('#eForm button').textContent=a==='rep'?'바꾸기':'넣기';$('#eCam').textContent=a==='rep'?'카메라로 다시 찍기':'카메라로 찍어서 넣기';$('#eIn').placeholder=a==='rep'?'바른 번호 직접 입력':'넣을 번호 직접 입력'}
+  $('#eForm button').textContent=a==='rep'?'바꾸기':'넣기';$('#eBlankRow').hidden=a==='rep';$('#eCam').textContent=a==='rep'?'카메라로 다시 찍기':'카메라로 찍어서 넣기';$('#eIn').placeholder=a==='rep'?'바른 번호 직접 입력':'넣을 번호 직접 입력'}
 $('#eAct').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(a)setAct(a)});
 function openEdit(k){const it=items[k];if(!it)return;editOpen=k;setAct('rep');$('#eTitle').textContent=(k+1)+'번 줄';const nm=pname(it.c);
-  $('#eCur').innerHTML=esc(it.c)+(nm===null?'':'<small>'+esc(nm||'상품목록에 없음')+'</small>');$('#eIn').value='';$('#editBox').classList.add('show')}
+  $('#eCur').innerHTML=it.b?'— 빈 줄 —':esc(it.c)+(nm===null||it.b?'':'<small>'+esc(nm||'상품목록에 없음')+'</small>');$('#eIn').value='';$('#editBox').classList.add('show')}
 function closeEdit(){$('#editBox').classList.remove('show');editOpen=null}
 function setEditing(k){editIdx=k;const b=$('#editBan');b.hidden=k==null;if(k!=null)b.querySelector('span').textContent=editAct==='rep'?(k+1)+'번 다시 찍는 중 · 바른 바코드를 네모에 맞추세요':editAct==='before'?(k+1)+'번 앞에 넣을 바코드를 찍으세요':(k+1)+'번 뒤에 넣을 바코드를 찍으세요';seen=null;showSeen()}
 function replaceAt(code){const k=editIdx;setEditing(null);const old=items[k];if(!old)return;
   if(editAct!=='rep'){const at=editAct==='before'?k:k+1,it={c:code,t:Date.now(),e:1};items.splice(at,0,it);save();render();beep('ok');buzz(180);flash();hitFx(code,false,(at+1)+'번');
     toast((at+1)+'번 자리에 '+code+' 넣음','되돌리기',()=>{const i=items.indexOf(it);if(i>=0){items.splice(i,1);save();render()}});return}
   if(old.c===code){beep('skip');toast((k+1)+'번과 같은 번호입니다. 바뀐 것이 없습니다.');return}
-  items[k]={...old,c:code,e:1};save();render();beep('ok');buzz(180);flash();hitFx(code,false,(k+1)+'번');
-  toast((k+1)+'번: '+old.c+' → '+code,'되돌리기',()=>{items[k]=old;save();render()})}
+  items[k]={c:code,t:old.t,e:1};save();render();beep('ok');buzz(180);flash();hitFx(code,false,(k+1)+'번');
+  toast((k+1)+'번: '+lab(old)+' → '+code,'되돌리기',()=>{items[k]=old;save();render()})}
 $('#eClose').addEventListener('click',closeEdit);
 $('#editBox').addEventListener('click',e=>{if(e.target.id==='editBox')closeEdit()});
-$('#eDel').addEventListener('click',()=>{const k=editOpen;closeEdit();if(k==null)return;const it=items[k];items.splice(k,1);save();render();toast((k+1)+'번 '+it.c+' 삭제','되살리기',()=>{items.splice(k,0,it);save();render()})});
+$('#eDel').addEventListener('click',()=>{const k=editOpen;closeEdit();if(k==null)return;const it=items[k];items.splice(k,1);save();render();toast((k+1)+'번 '+lab(it)+' 삭제','되살리기',()=>{items.splice(k,0,it);save();render()})});
 $('#eCam').addEventListener('click',async()=>{const k=editOpen;closeEdit();if(k==null)return;if(mode!=='inv')setMode('inv');setEditing(k);
   if(!$('#photoBox').hidden){$('#cam').click();return}
   if(!run)await start();$('#editBan').scrollIntoView({block:'start',behavior:'smooth'})});
 $('#eStop').addEventListener('click',()=>setEditing(null));
+$('#eBlank').addEventListener('click',()=>{const k=editOpen;closeEdit();if(k==null)return;const at=editAct==='before'?k:k+1,it={c:'',b:1,t:Date.now()};items.splice(at,0,it);save();render();buzz(60);
+  toast((at+1)+'번 자리에 빈 줄 넣음','되돌리기',()=>{const i=items.indexOf(it);if(i>=0){items.splice(i,1);save();render()}})});
+$('#blankBtn').addEventListener('click',()=>{const it={c:'',b:1,t:Date.now()};items.push(it);save();render();buzz(60);
+  toast(items.length+'번에 빈 줄을 넣었어요. 다음 것은 '+(items.length+1)+'번부터 기록돼요.','되돌리기',()=>{const i=items.indexOf(it);if(i>=0){items.splice(i,1);save();render()}})});
 $('#eForm').addEventListener('submit',async e=>{e.preventDefault();const k=editOpen,c=clean($('#eIn').value);if(k==null)return;
   if(c.length<6){toast('숫자를 6자리 이상 입력하세요.');return}
   if(!codeOK(c)&&!await ask(c+'\n일반 바코드(8·12·13자리) 검사에 맞지 않는 번호예요. 그래도 '+(editAct==='rep'?'바꿀':'넣을')+'까요?',[['다시 입력',0],['그래도 '+(editAct==='rep'?'바꾸기':'넣기'),1,'pri']]))return;
