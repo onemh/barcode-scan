@@ -414,9 +414,11 @@ function setMode(m){if(m==='look'&&typeof editIdx!=='undefined'&&editIdx!=null)s
   seen=null;showSeen();if(run)$('#smsg').textContent=recMode==='tap'&&m==='inv'?'바코드를 네모 안에 맞추고 화면을 누르세요':'바코드를 네모 안에 비추세요'}
 document.querySelector('.tabs').addEventListener('click',e=>{const m=e.target.dataset&&e.target.dataset.m;if(m)setMode(m)});
 function showProd(code,r){const b=$('#lookRes');b.className=r?'':'no';
-  let sc='';const c=clean(code);if(c.length===20&&c[0]==='2'){const w=+c.slice(9,14),a=+c.slice(14);sc='<div class="sc">이 라벨: 중량 '+w.toLocaleString()+'g · 금액 '+won(a)+'</div>'}
-  b.innerHTML=r?'<div class="nm">'+esc(r.n)+'</div>'+(r.s?'<div class="sp">'+esc(r.s)+'</div>':'')+'<div class="pr">'+(r.p?won(r.p):'매가 없음')+'</div>'+sc+'<div class="cd">'+esc(code)+'</div>'
-    :'<div class="nm">'+(prod?'상품목록에 없는 바코드':'상품목록을 먼저 불러오세요')+'</div>'+sc+'<div class="cd">'+esc(code)+'</div>';
+  /* 저울 라벨(2로 시작 18~22자리)은 라벨에 찍힌 판매금액(끝 6자리)을 크게 보여줌 */
+  let sc='',lp=null;const c=clean(code);if(/^2\d{17,21}$/.test(c)){lp=+c.slice(-6);const w=c.length===20?+c.slice(9,14):null;sc='<div class="sc">저울 라벨'+(w&&w>1?' · 중량 '+w.toLocaleString()+'g':'')+(r&&r.p?' · 상품목록 매가 '+won(r.p):'')+'</div>'}
+  const pr=lp!=null?won(lp):r&&r.p?won(r.p):r&&isScale(c)?'저울상품 (라벨 금액 확인)':'매가 없음';
+  b.innerHTML=r?'<div class="nm">'+esc(r.n)+'</div>'+(r.s?'<div class="sp">'+esc(r.s)+'</div>':'')+'<div class="pr">'+pr+'</div>'+sc+'<div class="cd">'+esc(code)+'</div>'
+    :'<div class="nm">'+(prod?'상품목록에 없는 바코드':'상품목록을 먼저 불러오세요')+'</div>'+(lp!=null?'<div class="pr">'+won(lp)+'</div>':'')+sc+'<div class="cd">'+esc(code)+'</div>';
   void b.offsetWidth;b.classList.add('pop');setTimeout(()=>b.classList.remove('pop'),300)}
 function lookup(code){const r=prod?prod.get(normCode(code)):null;showProd(code,r);if(r){beep('ok');buzz(120);flash()}else{beep(false);buzz([80,60,80])}}
 let qT;function search(){const q=$('#qIn').value.trim(),L=$('#qList'),C=$('#qCnt');L.innerHTML='';C.textContent='';if(!q)return;
