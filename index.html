@@ -561,12 +561,17 @@ $('#psAdd').addEventListener('click',()=>{const r=psPreview();if(!r.codes.length
 let ocrW=null,ocrRes=null;
 function loadOCR(){return ocrW||(ocrW=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/ocr/tesseract.min.js';s.onload=async()=>{try{ok(await Tesseract.createWorker('eng',1,{workerPath:'vendor/ocr/worker.min.js',corePath:'vendor/ocr/',langPath:'vendor/ocr/',gzip:true}))}catch(e){ocrW=null;no(e)}};s.onerror=()=>{ocrW=null;no(new Error('글자 인식 프로그램을 불러오지 못했습니다. 인터넷 연결을 확인하세요.'))};document.head.appendChild(s)}))}
 const ocrWords=r=>{const o=[];for(const b of r.data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines)for(const w of l.words)o.push(w);return o};
-function gray(cv,win){/* 그림자·조명 차이에 강하게: 주변 평균보다 확실히 어두운 곳만 검게(적응형 흑백) */
+function gray(cv,win,lineLen){/* 그림자·조명 차이에 강하게: 주변 평균보다 확실히 어두운 곳만 검게(적응형 흑백) */
   const W=cv.width,H=cv.height,x=cv.getContext('2d'),d=x.getImageData(0,0,W,H),p=d.data,L=new Uint8Array(W*H),S=new Uint32Array((W+1)*(H+1));
   for(let k=0,i=0;k<L.length;k++,i+=4)L[k]=(p[i]*77+p[i+1]*150+p[i+2]*29)>>8;
   for(let y=0;y<H;y++){let r=0;for(let xx=0;xx<W;xx++){r+=L[y*W+xx];S[(y+1)*(W+1)+xx+1]=S[y*(W+1)+xx+1]+r}}
   const R=Math.max(4,Math.round((win||W/30)/2));
   for(let y=0;y<H;y++){const ya=Math.max(0,y-R),yb=Math.min(H,y+R+1);for(let xx=0;xx<W;xx++){const xa=Math.max(0,xx-R),xb=Math.min(W,xx+R+1),m=(S[yb*(W+1)+xb]-S[ya*(W+1)+xb]-S[yb*(W+1)+xa]+S[ya*(W+1)+xa])/((yb-ya)*(xb-xa)),k=y*W+xx,v=L[k]<m*.82?0:255,i=k*4;p[i]=p[i+1]=p[i+2]=v}}
+  if(lineLen){/* 표 선(글자보다 훨씬 긴 가로·세로 검은 줄) 지우기: 글자 인식이 선 때문에 줄을 통째로 버리는 것 방지 */
+    const B=new Uint8Array(W*H);for(let k=0;k<B.length;k++)B[k]=p[k*4]===0?1:0;const E=new Uint8Array(W*H);
+    for(let y=0;y<H;y++){let st=-1;for(let xx=0;xx<=W;xx++){const b=xx<W&&B[y*W+xx];if(b&&st<0)st=xx;else if(!b&&st>=0){if(xx-st>lineLen)for(let q=st;q<xx;q++)E[y*W+q]=1;st=-1}}}
+    for(let xx=0;xx<W;xx++){let st=-1;for(let y=0;y<=H;y++){const b=y<H&&B[y*W+xx];if(b&&st<0)st=y;else if(!b&&st>=0){if(y-st>lineLen)for(let q=st;q<y;q++)E[q*W+xx]=1;st=-1}}}
+    for(let k=0;k<E.length;k++)if(E[k]){const i=k*4;p[i]=p[i+1]=p[i+2]=255}}
   x.putImageData(d,0,0);return cv}
 function rot(img,deg){const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,c=document.createElement('canvas');c.width=h;c.height=w;const x=c.getContext('2d');x.translate(h/2,w/2);x.rotate(deg*Math.PI/180);x.drawImage(img,-w/2,-h/2);return c}
 async function sheetOCR(img,prog){const W=await loadOCR();prog(.15,'표에서 바코드 칸을 찾는 중…');
@@ -583,9 +588,11 @@ async function sheetOCR(img,prog){const W=await loadOCR();prog(.15,'표에서 �
     const s=Math.min(2,Math.max(1,34/hMed)),BH=hMed*24,OV=hMed*3;
     /* 세로로 길게 한 번에 읽으면 그림자·기울기 때문에 아래쪽을 놓쳐서 몇 줄씩 겹치게 잘라 읽음 */
     for(let by=0;by<IH;by+=BH-OV){const bh=Math.min(BH,IH-by);if(bh<hMed*2)break;
-      const raw=document.createElement('canvas');raw.width=Math.round((x1-x0)*s);raw.height=Math.round(bh*s);raw.getContext('2d').drawImage(img,x0,by,x1-x0,bh,0,0,raw.width,raw.height);gray(raw,hMed*s*2);const cv=document.createElement('canvas');cv.width=raw.width+40;cv.height=raw.height+40;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(raw,20,20);
-      for(const ps of PS){await W.setParameters({tessedit_pageseg_mode:ps,tessedit_char_whitelist:'0123456789'});
-        for(const w of ocrWords(await W.recognize(cv,{},{blocks:true}))){const d=w.text.replace(/\D/g,'');if(d.length>=5)out.push({d,ci,y:by+((w.bbox.y0+w.bbox.y1)/2-20)/s})}}
+      /* 먼저 그대로 읽고, 숫자 덩어리가 줄 수보다 너무 적으면 표 선을 지운 그림으로 한 번 더(두 결과 모두 후보로) */
+      const read=async lines=>{const raw=document.createElement('canvas');raw.width=Math.round((x1-x0)*s);raw.height=Math.round(bh*s);raw.getContext('2d').drawImage(img,x0,by,x1-x0,bh,0,0,raw.width,raw.height);gray(raw,hMed*s*2,lines?hMed*s*1.6:0);const cv=document.createElement('canvas');cv.width=raw.width+40;cv.height=raw.height+40;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(raw,20,20);let k=0;
+        for(const ps of PS){await W.setParameters({tessedit_pageseg_mode:ps,tessedit_char_whitelist:'0123456789'});
+          for(const w of ocrWords(await W.recognize(cv,{},{blocks:true}))){const d=w.text.replace(/\D/g,'');if(d.length>=5){out.push({d,ci,y:by+((w.bbox.y0+w.bbox.y1)/2-20)/s});if(d.length>=6)k++}}}return k/PS.length};
+      if(await read(false)<bh/(hMed*2.3)*.7)await read(true);
       prog(.45+.5*(ci+(by+bh)/IH)/cols.length,'바코드 칸을 자세히 읽는 중…')}}
   /* 같은 줄(높이가 비슷한) 칸끼리 묶고 위에서부터 순서대로 */
   out.sort((p,q)=>p.y-q.y);
@@ -597,14 +604,22 @@ async function sheetOCR(img,prog){const W=await loadOCR();prog(.15,'표에서 �
     const V=ks.map((k,pi)=>{const o=new Map();const add=(t,c)=>{if(t.length&&(!o.has(t)||o.get(t)>c))o.set(t,c)};
       for(const d of r.p[k]){add(d,0);if(d.length>=7)add(d.slice(1),1);add(d.slice(0,-1),1);if(pi===n-1){add(d.slice(0,-2),2);for(let i=0;i<d.length;i++)add(d.slice(0,i)+d.slice(i+1),2)}}
       return [...o]});
-    let best=null;const go=(pi,str,cost)=>{if(pi===n){if(!okLen(str))return;const inP=!!pname(str),ok=goodCode(str),sc=(inP?0:ok?3:9)+cost+(ML&&str.length!==ML&&!inP?4:0);if(!best||sc<best.sc)best={t:str,sc,inP,ok,cost};return}for(const [t,c] of V[pi])go(pi+1,str+t,cost+c)};
-    go(0,'',0);return best};
+    let best=null;const all=[];const go=(pi,str,cost)=>{if(pi===n){if(!okLen(str))return;if(cost<=1)all.push(str);const inP=!!pname(str),ok=goodCode(str),sc=(inP?0:ok?3:9)+cost+(ML&&str.length!==ML&&!inP?4:0);if(!best||sc<best.sc)best={t:str,sc,inP,ok,cost};return}for(const [t,c] of V[pi])go(pi+1,str+t,cost+c)};
+    go(0,'',0);if(best)best.all=all;return best};
   rows.sort((p,q)=>p.y-q.y);
+  /* 기울어진 사진에서 한 줄이 두 줄로 갈린 것 합치기(줄 간격의 절반보다 가까우면 같은 줄) */
+  const dys=[];for(let i=1;i<rows.length;i++){const d=rows[i].y-rows[i-1].y;if(d>hMed*1.2)dys.push(d)}
+  const pitch=dys.length>3?med(dys):(gaps.length?med(gaps):hMed*2.3);
+  for(let i=1;i<rows.length;i++)if(rows[i].y-rows[i-1].y<pitch*.55){const a=rows[i-1],b=rows[i];for(const k in b.p){a.p[k]=a.p[k]||[];for(const d of b.p[k])if(!a.p[k].includes(d))a.p[k].push(d)}rows.splice(i--,1)}
   /* 한 표 안의 바코드는 대개 같은 자릿수 → 가장 많은 자릿수를 기준으로 다시 고름 */
-  const lc={};for(const r of rows){const b=pick(r,0);if(b&&b.ok)lc[b.t.length]=(lc[b.t.length]||0)+1}
+  const lc={},pre={};for(const r of rows){const b=pick(r,0);if(b&&b.ok){lc[b.t.length]=(lc[b.t.length]||0)+1;if(b.t.length>=12)pre[b.t.slice(0,7)]=(pre[b.t.slice(0,7)]||0)+1}}
   const ML=+(Object.keys(lc).sort((a,b)=>lc[b]-lc[a])[0]||0),major=ML&&lc[ML]>=4?ML:0;
-  const codes=[],bad=[];
-  for(const r of rows){const best=pick(r,major);if(!best)continue;
+  /* 검사숫자가 안 맞으면 한 글자만 잘못 읽은 것(예 8→3, 9→0)으로 보고 고쳐 봄: 상품목록에 있거나 같은 표의 다른 바코드와 앞 7자리가 같은 것만, 주황 표시 */
+  const fix1=b=>{let f=null;for(const t of b.all){if(major&&t.length!==major)continue;for(let i=0;i<t.length;i++)for(let c=0;c<10;c++){if(String(c)===t[i])continue;const u=t.slice(0,i)+c+t.slice(i+1);if(!goodCode(u))continue;const sc=pname(u)?0:pre[u.slice(0,7)]?1:9;if(sc<9&&(!f||sc<f.sc))f={t:u,sc}}}return f};
+  const codes=[],bad=[];let prevC=null,prevY=-1e9;
+  for(const r of rows){let best=pick(r,major);if(!best)continue;
+    if(!best.ok||(major&&best.t.length!==major&&!best.inP)){const f=fix1(best);if(f)best={t:f.t,ok:false,inP:false,cost:9}}
+    /* 겹쳐 읽은 구간에서 같은 줄이 두 번 잡힌 것 */if(best.t===prevC&&r.y-prevY<pitch*.75)continue;prevC=best.t;prevY=r.y;
     if(!best.ok||(!best.inP&&best.cost>1)||(major&&best.t.length!==major&&!best.inP))bad.push(best.t);
     codes.push(cut8(best.t))}
   return{codes,bad:bad.map(cut8)}}
