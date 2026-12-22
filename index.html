@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#071a2e);--ink:light-dark(#0a2540,#eaf4ff);--sub:light-dark(#4b5d73,#9fb6cc);--line:light-dark(#d5dde7,#1f3a57);--card:light-dark(#ffffff,#0d2742);--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;--warn:light-dark(#fff1f4,#3a1424);--ok:light-dark(#eaf7ff,#0f3452)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#071a2e);--ink:light-dark(#0a2540,#eaf4ff);--sub:light-dark(#4b5d73,#9fb6cc);--line:light-dark(#d5dde7,#1f3a57);--card:light-dark(#ffffff,#0d2742);--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;--warn:light-dark(#fff1f4,#3a1424);--sale:light-dark(#C4101B,#ff9298);--ok:light-dark(#eaf7ff,#0f3452)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
@@ -60,6 +60,7 @@ body[data-mode=look] .inv,body[data-mode=inv] .look{display:none!important}
 #lookRes{margin-top:12px;padding:14px 16px;border-radius:14px;border:3px solid #22c55e;background:var(--ok)}#lookRes.no{border-color:var(--line);background:var(--card)}
 #lookRes .nm{font-size:22px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}#lookRes .sp{color:var(--sub);font-size:15px}
 #lookRes .pr{font-size:34px;font-weight:900;margin-top:4px}#lookRes .cd{font-family:"Hanken Grotesk",monospace;font-size:16px;color:var(--sub);overflow-wrap:anywhere}#lookRes .sc{margin-top:6px;font-size:15px;font-weight:600}
+#lookRes .was{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:700;color:var(--sub)}#lookRes .was .tag{background:#D0101B;color:#fff;font-size:15px;font-weight:800;padding:2px 8px;border-radius:5px}#lookRes s,#qList s{text-decoration-color:#D0101B;text-decoration-thickness:2px}#lookRes .now,#qList .now{color:var(--sale)}#qList s{display:block;font-size:13px;font-weight:600;color:var(--sub)}
 #lookRes.pop{animation:pop .25s ease-out}
 #qList li{grid-template-columns:minmax(0,1fr) auto;cursor:pointer;padding:6px 0}#qList li .q1{font-weight:600;overflow-wrap:anywhere}#qList li .q2{color:var(--sub);font-size:13px;font-family:"Hanken Grotesk",monospace}#qList li .q3{font-weight:700;white-space:nowrap}
 #stage.ready .guide{border-color:#facc15;border-width:5px}
@@ -133,7 +134,7 @@ li .t{color:var(--sub);font-size:13px}
 </div>
 <div class="row"><label class="btn">사진 여러 장 불러오기<input type="file" id="gal" accept="image/*" multiple></label></div>
 </div>
-<div class="look"><div id="lookRes" class="no"><div class="nm">바코드를 비추거나 아래에서 검색하세요</div><div class="sp">상품명·규격·매가를 보여주고, 목록에는 기록하지 않습니다.</div></div>
+<div class="look"><div id="lookRes" class="no"><div class="nm">바코드를 비추거나 아래에서 검색하세요</div><div class="sp">상품명·규격·매가(할인 상품은 할인 매가)를 보여주고, 목록에는 기록하지 않습니다.</div></div>
 <form class="row" id="qForm" autocomplete="off" style="flex-wrap:nowrap"><input type="search" id="qIn" placeholder="상품명 또는 바코드 검색" aria-label="상품 검색" style="min-height:48px;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:100%"></form>
 <p class="note" id="qCnt" style="margin:6px 0 0"></p><ol id="qList"></ol></div>
 <div class="inv">
@@ -231,22 +232,22 @@ let prod=null,prodInfo=null;
 function normCode(c){c=clean(c);if(c.length>=18&&c.length<=22&&c[0]==='2')c=c.slice(0,8);return c.replace(/^0+/,'')}
 function pname(c){if(!prod)return null;const r=prod.get(normCode(c));return r?(r.s?r.n+' '+r.s:r.n):''}
 function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"')q=true;else if(ch===','){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}if(f||row.length){row.push(f);rows.push(row)}return rows}
-/* 상품목록 파일: PC '휴대폰용 상품목록 내보내기'(바코드앞7,바코드뒤,상품명,규격,매가), 예전 A코드·B상품명 CSV, 엑셀 복사(탭), '~'코드(보안 변환본), ="0012" 칸 모두 읽음 */
+/* 상품목록 파일: PC '휴대폰용 상품목록 내보내기'(바코드앞7,바코드뒤,상품명,규격,매가,할인매가 / 할인매가 없는 예전 것도), 예전 A코드·B상품명 CSV, 엑셀 복사(탭), '~'코드(보안 변환본), ="0012" 칸 모두 읽음 */
 function unCode(c){const n=parseInt(c[1],16);let v=0n;for(const ch of c.slice(2).toLowerCase())v=v*36n+BigInt(parseInt(ch,36));return v.toString().padStart(n,'0')}
 function buildProd(text){const m=new Map();text=text.replace(/^\uFEFF/,'');const l0=text.slice(0,(text.indexOf('\n')+1||text.length+1)-1);
   const rows=(l0.includes('\t')&&!l0.includes(','))?text.split(/\r?\n/).map(l=>l.split('\t')):parseCSV(text);
   const cell=v=>String(v==null?'':v).trim().replace(/^=/,'').replace(/^"(.*)"$/,'$1').trim();
   const H=(rows[0]||[]).map(h=>cell(h).replace(/\s/g,''));let ix=null;
   const sp=H.map((h,i)=>/앞7|^바코드뒤\d*$|^(제조사|상품고유)코드$/.test(h)?i:-1).filter(i=>i>=0),fi=re=>H.findIndex(h=>re.test(h));
-  const nm=fi(/상품명|품명|제품명/);if(nm>=0){const cd=sp.length?-1:fi(/^(상품코드|바코드|코드|품목코드|제품코드|대표바코드)$/);if(sp.length||cd>=0)ix={sp:sp.length?sp:[cd],n:nm,s:fi(/규격|용량/),p:fi(/매가|판매가|판매단가|소비자가/)}}
-  for(let r of (ix?rows.slice(1):rows)){r=r.map(cell);let raw,nmv,spv,pv;
-    if(ix){raw=ix.sp.map(i=>r[i]||'').join('');nmv=r[ix.n];spv=ix.s>=0?r[ix.s]:'';pv=ix.p>=0?r[ix.p]:''}
+  const nm=fi(/상품명|품명|제품명/);if(nm>=0){const cd=sp.length?-1:fi(/^(상품코드|바코드|코드|품목코드|제품코드|대표바코드)$/);if(sp.length||cd>=0)ix={sp:sp.length?sp:[cd],n:nm,s:fi(/규격|용량/),p:fi(/^(?!.*(할인|행사|특매)).*(매가|판매가|판매단가|소비자가)/),d:fi(/할인.*(매가|판매가|단가|가격)|^(할인가|행사가|특매가)$/)}}
+  for(let r of (ix?rows.slice(1):rows)){r=r.map(cell);let raw,nmv,spv,pv,dv='';
+    if(ix){raw=ix.sp.map(i=>r[i]||'').join('');nmv=r[ix.n];spv=ix.s>=0?r[ix.s]:'';pv=ix.p>=0?r[ix.p]:'';dv=ix.d>=0?r[ix.d]:''}
     else{if(r.length>2&&/^\d{1,7}$/.test(r[0]||'')&&/^\d+$/.test(r[1]||''))r=[r[0]+r[1],...r.slice(2)];raw=r[0]||'';nmv=r[1];spv=r[2];pv=r[3]}
     if(/^~[0-9a-f][0-9a-z]+$/i.test(raw))raw=unCode(raw);else if(!/^\d/.test(raw))continue;else raw=clean(raw);
-    const k=normCode(raw);nmv=(nmv||'').trim();if(k&&nmv)m.set(k,{c:raw,n:nmv,s:(spv||'').trim(),p:Number(String(pv||'').replace(/[^\d.-]/g,''))||0})}return m}
+    const k=normCode(raw);nmv=(nmv||'').trim();if(k&&nmv){const num=v=>Number(String(v||'').replace(/[^\d.-]/g,''))||0,o={c:raw,n:nmv,s:(spv||'').trim(),p:num(pv)},d=num(dv);if(d>0&&d<o.p)o.d=d;m.set(k,o)}}return m}   /* d: 할인 매가(매가보다 쌀 때만) = 실제 판매가격 */
 function idb(){return new Promise((ok,no)=>{const r=indexedDB.open('barcode-mobile',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function kv(k,v,del){const d=await idb();return new Promise((ok,no)=>{const tx=d.transaction('kv',v===undefined&&!del?'readonly':'readwrite'),st=tx.objectStore('kv');const r=del?st.delete(k):v===undefined?st.get(k):st.put(v,k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
-function prodUI(){const s=$('#prodStat');if(prod){const d=new Date(prodInfo.t);s.textContent='불러온 상품목록: '+prod.size.toLocaleString()+'개 ('+(d.getMonth()+1)+'월 '+d.getDate()+'일 '+(prodInfo.name||'')+')';$('#prodDel').hidden=false}else{s.textContent='상품목록을 불러오면 찍을 때 상품명이 함께 보입니다.';$('#prodDel').hidden=true}}
+function prodUI(){const s=$('#prodStat');if(prod){const d=new Date(prodInfo.t);let dn=0;for(const r of prod.values())if(r.d)dn++;s.textContent='불러온 상품목록: '+prod.size.toLocaleString()+'개'+(dn?', 할인 '+dn.toLocaleString()+'개':'')+' ('+(d.getMonth()+1)+'월 '+d.getDate()+'일 '+(prodInfo.name||'')+')';$('#prodDel').hidden=false}else{s.textContent='상품목록을 불러오면 찍을 때 상품명이 함께 보입니다.';$('#prodDel').hidden=true}}
 async function loadProd(){try{const v=await kv('prod');if(v&&v.text){prod=buildProd(v.text);prodInfo=v}}catch(e){}prodUI();render()}
 function clean(v){return String(v||'').replace(/\D/g,'')}
 
@@ -432,8 +433,8 @@ function setMode(m){if(m==='look'&&typeof editIdx!=='undefined'&&editIdx!=null)s
 document.querySelector('.tabs').addEventListener('click',e=>{const m=e.target.dataset&&e.target.dataset.m;if(m)setMode(m)});
 function showProd(code,r){const b=$('#lookRes');b.className=r?'':'no';
   /* 저울 라벨(2로 시작 18~22자리)은 라벨에 찍힌 판매금액(끝 6자리)을 크게 보여줌 */
-  let sc='',lp=null;const c=clean(code);if(/^2\d{17,21}$/.test(c)){lp=+c.slice(-6);const w=c.length===20?+c.slice(9,14):null;sc='<div class="sc">저울 라벨'+(w&&w>1?' · 중량 '+w.toLocaleString()+'g':'')+(r&&r.p?' · 상품목록 매가 '+won(r.p):'')+'</div>'}
-  const pr=lp!=null?won(lp):r&&r.p?won(r.p):r&&isScale(c)?'저울상품 (라벨 금액 확인)':'매가 없음';
+  let sc='',lp=null;const c=clean(code);if(/^2\d{17,21}$/.test(c)){lp=+c.slice(-6);const w=c.length===20?+c.slice(9,14):null;sc='<div class="sc">저울 라벨'+(w&&w>1?' · 중량 '+w.toLocaleString()+'g':'')+(r&&r.p?' · 상품목록 '+(r.d?'할인 매가 '+won(r.d):'매가 '+won(r.p)):'')+'</div>'}
+  const pr=lp!=null?won(lp):r&&r.d?'<div class="was"><span class="tag">할인상품</span><s>'+won(r.p)+'</s></div><span class="now">'+won(r.d)+'</span>':r&&r.p?won(r.p):r&&isScale(c)?'저울상품 (라벨 금액 확인)':'매가 없음';
   b.innerHTML=r?'<div class="nm">'+esc(r.n)+'</div>'+(r.s?'<div class="sp">'+esc(r.s)+'</div>':'')+'<div class="pr">'+pr+'</div>'+sc+'<div class="cd">'+esc(code)+'</div>'
     :'<div class="nm">'+(prod?'상품목록에 없는 바코드':'상품목록을 먼저 불러오세요')+'</div>'+(lp!=null?'<div class="pr">'+won(lp)+'</div>':'')+sc+'<div class="cd">'+esc(code)+'</div>';
   void b.offsetWidth;b.classList.add('pop');setTimeout(()=>b.classList.remove('pop'),300)}
@@ -444,7 +445,7 @@ let qT;function search(){const q=$('#qIn').value.trim(),L=$('#qList'),C=$('#qCnt
   if(isNum&&d.length>=4){const k=normCode(d);for(const[key,r]of prod){if(key.includes(k)){out.push(r);if(out.length>=50)break}}}
   else{for(const r of prod.values()){const t=(r.n+' '+r.s).toLowerCase();if(words.every(w=>t.includes(w))){out.push(r);if(out.length>=50)break}}}
   C.textContent=out.length?(out.length>=50?'처음 50개만 보입니다. 더 자세히 입력하세요.':out.length+'개 찾음'):'찾는 상품이 없습니다.';
-  L.innerHTML=out.map((r,i)=>'<li data-i="'+i+'"><div><div class="q1">'+esc(r.n)+(r.s?' <span class="q2">'+esc(r.s)+'</span>':'')+'</div><div class="q2">'+esc(r.c)+'</div></div><span class="q3">'+(r.p?won(r.p):'-')+'</span></li>').join('');
+  L.innerHTML=out.map((r,i)=>'<li data-i="'+i+'"><div><div class="q1">'+esc(r.n)+(r.s?' <span class="q2">'+esc(r.s)+'</span>':'')+'</div><div class="q2">'+esc(r.c)+'</div></div><span class="q3">'+(r.d?'<s>'+won(r.p)+'</s><span class="now">'+won(r.d)+'</span>':r.p?won(r.p):'-')+'</span></li>').join('');
   L._r=out}
 $('#qIn').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(search,250)});
 $('#qForm').addEventListener('submit',e=>{e.preventDefault();clearTimeout(qT);search();$('#qIn').blur()});
